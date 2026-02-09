@@ -1,0 +1,20 @@
+---
+alwaysApply: true
+---
+
+Nguyên tắc chung:
+    Dự án được viết bằng C++.
+
+Nguyên tắc phân chia:
+    include/ chứa public interfaces
+    src/ chứa implementation
+    main.cpp luôn là entry point duy nhất
+    Không để logic nghiệp vụ trong main.cpp
+
+Quy tắc mở rộng:
+    Mỗi module lớn → 1 thư mục con
+    Không để quá nhiều file trong cùng một thư mục
+    Không tạo thư mục trống nếu chưa có code
+
+Một số thông tin về các file thông tin:
+    - File plantuml/classDiagram.plantuml là class diagram của dự án. Tuy nhiên, chúng tôi không triển khai hoàn toàn dựa trên diagram, vì đó chỉ là ý tưởng để phát triển dự án.

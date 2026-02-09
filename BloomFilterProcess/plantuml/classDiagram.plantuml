@@ -1,0 +1,284 @@
+@startuml BloomFilterProcess
+title Bloom Filter Process
+
+' =====================================================
+' Command Pattern
+' =====================================================
+interface ICommand {
+    +execute(receiver: BloomRequestHandler): void
+    +getResult(): CommandResult
+}
+
+class AddCommand
+class RemoveCommand
+class MightContainCommand
+class PointQueryCommand
+class RangeQueryCommand
+
+ICommand <|.. AddCommand
+ICommand <|.. RemoveCommand
+ICommand <|.. MightContainCommand
+ICommand <|.. PointQueryCommand
+ICommand <|.. RangeQueryCommand
+
+' =====================================================
+' Dispatch Pattern (gRPC-ready)
+' =====================================================
+class BloomRequest {
+    +op: Op
+    +item: string
+    +key: string
+    +from: string
+    +to: string
+}
+
+class BloomRequestDispatcher {
+    +dispatch(request: BloomRequest): ICommand
+}
+
+' =====================================================
+' IPC Boundary (Invoker)
+' =====================================================
+class BloomIPCServer {
+    +start(): void
+    +stop(): void
+    +handleRequest(request: BloomRequest): void
+    +executeCommand(cmd: ICommand): void
+}
+
+BloomIPCServer --> BloomRequestDispatcher : dispatches via
+BloomRequestDispatcher ..> BloomRequest : consumes
+BloomRequestDispatcher ..> ICommand : creates
+
+' =====================================================
+' Receiver
+' =====================================================
+class BloomRequestHandler {
+    +add(item: string): void
+    +remove(item: string): void
+    +mightContain(item: string): boolean
+    +pointQuery(key: string): Pointer[]
+    +rangeQuery(from: string, to: string): Pointer[]
+}
+
+BloomIPCServer ..> ICommand : uses
+BloomIPCServer --> BloomRequestHandler : invokes via commands
+AddCommand --> BloomRequestHandler : calls add()
+RemoveCommand --> BloomRequestHandler : calls remove()
+MightContainCommand --> BloomRequestHandler : calls mightContain()
+PointQueryCommand --> BloomRequestHandler : calls pointQuery()
+RangeQueryCommand --> BloomRequestHandler : calls rangeQuery()
+
+' =====================================================
+' Application-Level Coordinator
+' =====================================================
+class BloomIndexCoordinator {
+    -bfRepo: BloomFilterRepository
+    -rangeIndex: RangeLHIndex
+    +add(cmd): void
+    +remove(cmd): void
+    +mightContain(cmd): boolean
+    +pointQuery(cmd): Pointer[]
+    +rangeQuery(cmd): Pointer[]
+}
+
+BloomRequestHandler --> BloomIndexCoordinator
+
+' =====================================================
+' Bloom Filter Repository (Persistence Policy)
+' =====================================================
+interface BloomFilterRepository {
+    +add(item: string): void
+    +remove(item: string): void
+    +mightContain(item: string): boolean
+    +clear(): void
+}
+
+class PersistentBloomFilterRepository {
+    -name: string
+    -bf: BloomFilter
+    -store: BloomFilterStore
+}
+
+BloomFilterRepository <|.. PersistentBloomFilterRepository
+BloomIndexCoordinator --> BloomFilterRepository
+
+' =====================================================
+' Core Bloom Filter API
+' =====================================================
+interface BloomFilter {
+    +add(item: string): void
+    +mightContain(item: string): boolean
+    +clear(): void
+    +bitSize(): number
+    +hashCount(): number
+    +union(other: BloomFilter): void
+    +intersect(other: BloomFilter): void
+}
+
+class StandardBloomFilter {
+    -m: number
+    -k: number
+    -seed: number
+    -bits: BitArray
+    -indexer: IndexStrategy
+}
+
+class BlockedBloomFilter {
+    -m: number
+    -k: number
+    -seed: number
+    -blockBytes: number
+    -bits: BitArray
+    -indexer: IndexStrategy
+}
+
+class CountingBloomFilter {
+    -m: number
+    -k: number
+    -seed: number
+    -counters: Uint8Array
+    -indexer: IndexStrategy
+    +remove(item: string): void
+}
+
+BloomFilter <|.. StandardBloomFilter
+BloomFilter <|.. BlockedBloomFilter
+BloomFilter <|.. CountingBloomFilter
+
+PersistentBloomFilterRepository --> BloomFilter
+
+' =====================================================
+' Bit Storage (Pure In-Memory)
+' =====================================================
+interface BitArray {
+    +get(i: number): boolean
+    +set(i: number): void
+    +clear(): void
+    +length(): number
+    +or(other: BitArray): void
+    +and(other: BitArray): void
+}
+
+class HeapBitArray
+class OffHeapBitArray
+
+BitArray <|.. HeapBitArray
+BitArray <|.. OffHeapBitArray
+
+StandardBloomFilter --> BitArray
+BlockedBloomFilter  --> BitArray
+
+' =====================================================
+' Hash & Index Strategy
+' =====================================================
+interface Hasher {
+    +hash128(item: string, seed: number): [bigint, bigint]
+    +name(): string
+}
+
+class Murmur3Hasher
+class SipHasher
+
+Hasher <|.. Murmur3Hasher
+Hasher <|.. SipHasher
+
+interface IndexStrategy {
+    +indices(item: string, m: number, k: number, seed: number): number[]
+    +name(): string
+    +hashName(): string
+}
+
+class DoubleHashingStrategy {
+    -hasher: Hasher
+}
+
+IndexStrategy <|.. DoubleHashingStrategy
+DoubleHashingStrategy --> Hasher
+
+StandardBloomFilter --> IndexStrategy
+BlockedBloomFilter  --> IndexStrategy
+CountingBloomFilter --> IndexStrategy
+
+' =====================================================
+' Builder & Config
+' =====================================================
+class BloomConfig {
+    +m: number
+    +k: number
+    +seed: number
+    +blockBytes: number
+    +counterBits: number
+}
+
+class BloomBuilder {
+    -config: BloomConfig
+    -bitArray: BitArray
+    -indexer: IndexStrategy
+    +withConfig(c: BloomConfig): BloomBuilder
+    +withBitArray(b: BitArray): BloomBuilder
+    +withIndexer(i: IndexStrategy): BloomBuilder
+    +buildStandard(): StandardBloomFilter
+    +buildBlocked(blockBytes: number): BlockedBloomFilter
+    +buildCounting(counterBits: number = 4): CountingBloomFilter
+}
+
+BloomBuilder --> BloomConfig
+BloomBuilder --> BitArray
+BloomBuilder --> IndexStrategy
+
+' =====================================================
+' Serialization
+' =====================================================
+interface Serializer {
+    +toBytes(bf: BloomFilter): Uint8Array
+    +fromBytes(bytes: Uint8Array): BloomFilter
+}
+
+class JsonHeaderBinaryPayloadSerializer
+
+Serializer <|.. JsonHeaderBinaryPayloadSerializer
+Serializer ..> BloomFilter
+
+' =====================================================
+' Bloom Filter Persistence
+' =====================================================
+interface BloomFilterStore {
+    +save(name: string, bf: BloomFilter): void
+    +load(name: string): BloomFilter
+    +exists(name: string): boolean
+    +delete(name: string): void
+}
+
+class FileBloomFilterStore {
+    -basePath: string
+    -serializer: Serializer
+}
+
+class RedisBloomFilterStore {
+    -client: RedisClient
+    -serializer: Serializer
+}
+
+BloomFilterStore <|.. FileBloomFilterStore
+BloomFilterStore <|.. RedisBloomFilterStore
+
+FileBloomFilterStore --> Serializer
+RedisBloomFilterStore --> Serializer
+PersistentBloomFilterRepository --> BloomFilterStore
+
+' =====================================================
+' Range Linear Hashing Index
+' =====================================================
+class RangeLHIndex {
+    +pointQuery(key): Pointer[]
+    +rangeQuery(from, to): Pointer[]
+    +aggregate(from, to, fn): number
+}
+
+BloomIndexCoordinator --> RangeLHIndex
+
+@end
+@enduml
+
+
