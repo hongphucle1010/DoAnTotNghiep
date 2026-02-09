@@ -22,7 +22,7 @@ ICommand <|.. PointQueryCommand
 ICommand <|.. RangeQueryCommand
 
 ' =====================================================
-' Dispatch Pattern (gRPC-ready)
+' Dispatch Pattern
 ' =====================================================
 class BloomRequest {
     +op: Op

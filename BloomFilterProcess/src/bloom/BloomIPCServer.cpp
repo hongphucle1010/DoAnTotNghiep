@@ -21,7 +21,7 @@ void BloomIPCServer::start() {
 void BloomIPCServer::run() {
     std::cout << "[BloomIPCServer] running...\n";
 
-    // Simulate request via dispatch (gRPC will call handleRequest similarly)
+    // Simulate request via dispatch
     BloomRequest req;
     req.op = BloomRequest::Op::Add;
     req.item = "demo-item";

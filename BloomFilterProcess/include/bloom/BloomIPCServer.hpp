@@ -10,8 +10,6 @@ class ICommand;
 /**
  * Invoker in the Command pattern.
  * Receives requests, dispatches to commands, and executes them.
- * gRPC layer will convert protobuf messages to BloomRequest,
- * then call handleRequest().
  */
 class BloomIPCServer {
 public:
@@ -22,7 +20,7 @@ public:
     void run();
     void stop();
 
-    /// Dispatches request to command and executes. Entry point for gRPC.
+    /// Dispatches request to command and executes.
     void handleRequest(const BloomRequest& request);
 
     /// Executes a command directly. For use when command is already built.

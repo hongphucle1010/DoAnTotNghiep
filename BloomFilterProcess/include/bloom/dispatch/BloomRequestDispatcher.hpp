@@ -6,8 +6,6 @@
 
 /**
  * Dispatches BloomRequest to the appropriate ICommand.
- * When gRPC is added, convert protobuf messages to BloomRequest,
- * then call dispatch() to obtain the command.
  */
 class BloomRequestDispatcher {
 public:

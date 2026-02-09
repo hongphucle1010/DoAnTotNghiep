@@ -4,7 +4,6 @@
 
 /**
  * Represents an incoming bloom filter request.
- * Designed to be populated from gRPC/protobuf messages later.
  * The dispatcher maps this to the appropriate ICommand.
  */
 struct BloomRequest {
