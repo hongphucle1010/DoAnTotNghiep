@@ -42,16 +42,16 @@ void BloomController::registerRoutes(httplib::Server& server) {
     server.Post("/add", [this](const httplib::Request& req, httplib::Response& res) {
         handleAdd(req, res);
     });
-    server.Get("/might_contain", [this](const httplib::Request& req, httplib::Response& res) {
+    server.Get("/might-contain", [this](const httplib::Request& req, httplib::Response& res) {
         handleMightContain(req, res);
     });
     server.Post("/remove", [this](const httplib::Request& req, httplib::Response& res) {
         handleRemove(req, res);
     });
-    server.Get("/point_query", [this](const httplib::Request& req, httplib::Response& res) {
+    server.Get("/point-query", [this](const httplib::Request& req, httplib::Response& res) {
         handlePointQuery(req, res);
     });
-    server.Get("/range_query", [this](const httplib::Request& req, httplib::Response& res) {
+    server.Get("/range-query", [this](const httplib::Request& req, httplib::Response& res) {
         handleRangeQuery(req, res);
     });
 }
