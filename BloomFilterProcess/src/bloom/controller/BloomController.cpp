@@ -36,7 +36,7 @@ std::string serializePointers(const std::vector<Pointer>& pointers) {
 
 }  // namespace
 
-BloomController::BloomController(IBloomService& service) : service_(service) {}
+BloomController::BloomController(BloomService& service) : service_(service) {}
 
 void BloomController::registerRoutes(httplib::Server& server) {
     server.Post("/add", [this](const httplib::Request& req, httplib::Response& res) {

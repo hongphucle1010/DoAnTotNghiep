@@ -1,6 +1,6 @@
 #pragma once
 
-#include "bloom/service/IBloomService.hpp"
+#include "bloom/service/BloomService.hpp"
 
 // Forward declarations for httplib
 namespace httplib {
@@ -16,7 +16,7 @@ struct Server;
  */
 class BloomController {
 public:
-    explicit BloomController(IBloomService& service);
+    explicit BloomController(BloomService& service);
 
     /// Registers all bloom filter routes on the given server.
     void registerRoutes(httplib::Server& server);
@@ -28,5 +28,5 @@ private:
     void handlePointQuery(const httplib::Request& req, httplib::Response& res);
     void handleRangeQuery(const httplib::Request& req, httplib::Response& res);
 
-    IBloomService& service_;
+    BloomService& service_;
 };

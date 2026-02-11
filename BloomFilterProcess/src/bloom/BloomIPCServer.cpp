@@ -1,7 +1,6 @@
 #include "bloom/BloomIPCServer.hpp"
 #include "bloom/controller/BloomController.hpp"
-#include "bloom/service/BloomServiceImpl.hpp"
-#include "bloom/service/IBloomService.hpp"
+#include "bloom/service/BloomService.hpp"
 
 #include "httplib.h"
 
@@ -16,7 +15,7 @@ BloomIPCServer::BloomIPCServer()
 BloomIPCServer::BloomIPCServer(std::string host, int port)
     : host_(std::move(host)),
       port_(port),
-      service_(std::make_unique<BloomServiceImpl>()),
+      service_(std::make_unique<BloomService>()),
       controller_(std::make_unique<BloomController>(*service_)) {}
 
 BloomIPCServer::~BloomIPCServer() = default;

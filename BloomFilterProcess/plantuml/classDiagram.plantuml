@@ -23,20 +23,9 @@ class BloomController {
 }
 
 ' =====================================================
-' Service Interface (DIP)
+' Service
 ' =====================================================
-interface IBloomService {
-    +add(item: string): void
-    +remove(item: string): void
-    +mightContain(item: string): boolean
-    +pointQuery(key: string): Pointer[]
-    +rangeQuery(from: string, to: string): Pointer[]
-}
-
-' =====================================================
-' Service Implementation
-' =====================================================
-class BloomServiceImpl {
+class BloomService {
     +add(item: string): void
     +remove(item: string): void
     +mightContain(item: string): boolean
@@ -45,8 +34,7 @@ class BloomServiceImpl {
 }
 
 BloomIPCServer --> BloomController : delegates route registration
-BloomController ..> IBloomService : calls
-BloomServiceImpl ..|> IBloomService : implements
+BloomController ..> BloomService : calls
 
 ' =====================================================
 ' Application-Level Coordinator
@@ -61,7 +49,7 @@ class BloomIndexCoordinator {
     +rangeQuery(cmd): Pointer[]
 }
 
-BloomServiceImpl --> BloomIndexCoordinator
+BloomService --> BloomIndexCoordinator
 
 ' =====================================================
 ' Bloom Filter Repository (Persistence Policy)

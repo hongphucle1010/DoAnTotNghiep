@@ -19,7 +19,7 @@ add_executable(bloom-ipc
     src/main.cpp
     src/bloom/BloomIPCServer.cpp
     src/bloom/controller/BloomController.cpp
-    src/bloom/service/BloomServiceImpl.cpp
+    src/bloom/service/BloomService.cpp
 )
 
 target_include_directories(bloom-ipc
