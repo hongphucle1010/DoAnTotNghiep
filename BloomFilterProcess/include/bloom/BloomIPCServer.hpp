@@ -1,33 +1,30 @@
 #pragma once
 
-#include "bloom/dispatch/BloomRequest.hpp"
 #include <memory>
+#include <string>
 
-class BloomRequestHandler;
-class BloomRequestDispatcher;
-class ICommand;
+class IBloomService;
+class BloomController;
 
 /**
- * Invoker in the Command pattern.
- * Receives requests, dispatches to commands, and executes them.
+ * IPC server: owns HTTP server lifecycle and delegates route handling to controller.
+ * SRP: Responsible only for server lifecycle (start, run, stop).
+ * DIP: Depends on IBloomService abstraction.
  */
 class BloomIPCServer {
 public:
     BloomIPCServer();
+    BloomIPCServer(std::string host, int port);
     ~BloomIPCServer();
 
     void start();
     void run();
     void stop();
 
-    /// Dispatches request to command and executes.
-    void handleRequest(const BloomRequest& request);
-
-    /// Executes a command directly. For use when command is already built.
-    void executeCommand(std::unique_ptr<ICommand> cmd);
-
 private:
+    std::string host_;
+    int port_;
     bool running_{false};
-    std::unique_ptr<BloomRequestHandler> handler_;
-    std::unique_ptr<BloomRequestDispatcher> dispatcher_;
+    std::unique_ptr<IBloomService> service_;
+    std::unique_ptr<BloomController> controller_;
 };
