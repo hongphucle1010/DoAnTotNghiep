@@ -1,15 +1,22 @@
 #include "bloom/BloomIPCServer.hpp"
-#include "bloom/dispatch/BloomRequestDispatcher.hpp"
-#include "bloom/handler/BloomRequestHandler.hpp"
+#include "bloom/controller/BloomController.hpp"
+#include "bloom/service/BloomService.hpp"
 
+#include "httplib.h"
+
+#include <chrono>
 #include <iostream>
 #include <memory>
 #include <thread>
-#include <chrono>
 
 BloomIPCServer::BloomIPCServer()
-    : handler_(std::make_unique<BloomRequestHandler>(nullptr)),
-      dispatcher_(std::make_unique<BloomRequestDispatcher>()) {}
+    : BloomIPCServer("0.0.0.0", 8080) {}
+
+BloomIPCServer::BloomIPCServer(std::string host, int port)
+    : host_(std::move(host)),
+      port_(port),
+      service_(std::make_unique<BloomService>()),
+      controller_(std::make_unique<BloomController>(*service_)) {}
 
 BloomIPCServer::~BloomIPCServer() = default;
 
@@ -19,31 +26,36 @@ void BloomIPCServer::start() {
 }
 
 void BloomIPCServer::run() {
-    std::cout << "[BloomIPCServer] running...\n";
+    std::cout << "[BloomIPCServer] starting HTTP interface on http://"
+              << host_ << ":" << port_ << "\n";
 
-    // Simulate request via dispatch
-    BloomRequest req;
-    req.op = BloomRequest::Op::Add;
-    req.item = "demo-item";
-    handleRequest(req);
+    httplib::Server svr;
+    controller_->registerRoutes(svr);
+
+    std::string host = host_;
+    int port = port_;
+    std::thread server_thread([&svr, host, port]() {
+        if (!svr.listen(host.c_str(), port)) {
+            std::cerr << "[BloomIPCServer] Failed to start HTTP server on "
+                      << host << ":" << port << "\n";
+        }
+    });
+
+    std::cout << "[BloomIPCServer] HTTP server thread started\n";
 
     while (running_) {
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
-}
 
-void BloomIPCServer::handleRequest(const BloomRequest& request) {
-    auto cmd = dispatcher_->dispatch(request);
-    executeCommand(std::move(cmd));
+    svr.stop();
+    if (server_thread.joinable()) {
+        server_thread.join();
+    }
+
+    std::cout << "[BloomIPCServer] HTTP server stopped\n";
 }
 
 void BloomIPCServer::stop() {
     running_ = false;
     std::cout << "[BloomIPCServer] stopped\n";
-}
-
-void BloomIPCServer::executeCommand(std::unique_ptr<ICommand> cmd) {
-    if (cmd) {
-        cmd->execute(*handler_);
-    }
 }

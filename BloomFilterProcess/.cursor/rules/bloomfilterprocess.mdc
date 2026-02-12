@@ -3,7 +3,7 @@ alwaysApply: true
 ---
 
 Nguyên tắc chung:
-    Dự án được viết bằng C++.
+    Dự án được viết bằng C++, compiler: MinGW-w64.
 
 Nguyên tắc phân chia:
     include/ chứa public interfaces

@@ -2,58 +2,30 @@
 title Bloom Filter Process
 
 ' =====================================================
-' Command Pattern
-' =====================================================
-interface ICommand {
-    +execute(receiver: BloomRequestHandler): void
-    +getResult(): CommandResult
-}
-
-class AddCommand
-class RemoveCommand
-class MightContainCommand
-class PointQueryCommand
-class RangeQueryCommand
-
-ICommand <|.. AddCommand
-ICommand <|.. RemoveCommand
-ICommand <|.. MightContainCommand
-ICommand <|.. PointQueryCommand
-ICommand <|.. RangeQueryCommand
-
-' =====================================================
-' Dispatch Pattern
-' =====================================================
-class BloomRequest {
-    +op: Op
-    +item: string
-    +key: string
-    +from: string
-    +to: string
-}
-
-class BloomRequestDispatcher {
-    +dispatch(request: BloomRequest): ICommand
-}
-
-' =====================================================
-' IPC Boundary (Invoker)
+' IPC Layer (SRP: server lifecycle)
 ' =====================================================
 class BloomIPCServer {
     +start(): void
+    +run(): void
     +stop(): void
-    +handleRequest(request: BloomRequest): void
-    +executeCommand(cmd: ICommand): void
 }
 
-BloomIPCServer --> BloomRequestDispatcher : dispatches via
-BloomRequestDispatcher ..> BloomRequest : consumes
-BloomRequestDispatcher ..> ICommand : creates
+' =====================================================
+' Controller (SRP: HTTP translation)
+' =====================================================
+class BloomController {
+    +registerRoutes(server: Server): void
+    -handleAdd(req, res): void
+    -handleRemove(req, res): void
+    -handleMightContain(req, res): void
+    -handlePointQuery(req, res): void
+    -handleRangeQuery(req, res): void
+}
 
 ' =====================================================
-' Receiver
+' Service
 ' =====================================================
-class BloomRequestHandler {
+class BloomService {
     +add(item: string): void
     +remove(item: string): void
     +mightContain(item: string): boolean
@@ -61,13 +33,8 @@ class BloomRequestHandler {
     +rangeQuery(from: string, to: string): Pointer[]
 }
 
-BloomIPCServer ..> ICommand : uses
-BloomIPCServer --> BloomRequestHandler : invokes via commands
-AddCommand --> BloomRequestHandler : calls add()
-RemoveCommand --> BloomRequestHandler : calls remove()
-MightContainCommand --> BloomRequestHandler : calls mightContain()
-PointQueryCommand --> BloomRequestHandler : calls pointQuery()
-RangeQueryCommand --> BloomRequestHandler : calls rangeQuery()
+BloomIPCServer --> BloomController : delegates route registration
+BloomController ..> BloomService : calls
 
 ' =====================================================
 ' Application-Level Coordinator
@@ -82,7 +49,7 @@ class BloomIndexCoordinator {
     +rangeQuery(cmd): Pointer[]
 }
 
-BloomRequestHandler --> BloomIndexCoordinator
+BloomService --> BloomIndexCoordinator
 
 ' =====================================================
 ' Bloom Filter Repository (Persistence Policy)
