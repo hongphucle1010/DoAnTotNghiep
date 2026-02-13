@@ -20,6 +20,21 @@ add_executable(bloom-ipc
     src/bloom/BloomIPCServer.cpp
     src/bloom/controller/BloomController.cpp
     src/bloom/service/BloomService.cpp
+    src/bloom/bitarray/HeapBitArray.cpp
+    src/bloom/bitarray/OffHeapBitArray.cpp
+    src/bloom/hasher/Murmur3Hasher.cpp
+    src/bloom/hasher/SipHasher.cpp
+    src/bloom/index/DoubleHashingStrategy.cpp
+    src/bloom/index/RangeLHIndex.cpp
+    src/bloom/filter/StandardBloomFilter.cpp
+    src/bloom/filter/BlockedBloomFilter.cpp
+    src/bloom/filter/CountingBloomFilter.cpp
+    src/bloom/filter/BloomBuilder.cpp
+    src/bloom/serialize/JsonHeaderBinaryPayloadSerializer.cpp
+    src/bloom/store/FileBloomFilterStore.cpp
+    src/bloom/store/RedisBloomFilterStore.cpp
+    src/bloom/repository/PersistentBloomFilterRepository.cpp
+    src/bloom/coordinator/BloomIndexCoordinator.cpp
 )
 
 target_include_directories(bloom-ipc
