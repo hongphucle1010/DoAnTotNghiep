@@ -11,19 +11,20 @@
 /**
  * Standard bloom filter using bit array and index strategy.
  */
-class StandardBloomFilter : public BloomFilter {
+class StandardBloomFilter : public BloomFilter
+{
 public:
     StandardBloomFilter(size_t m, size_t k, uint64_t seed,
                         std::unique_ptr<BitArray> bits,
                         std::shared_ptr<const IndexStrategy> indexer);
 
-    void add(const std::string& item) override;
-    bool mightContain(const std::string& item) const override;
+    void add(const std::string &item) override;
+    bool mightContain(const std::string &item) const override;
     void clear() override;
     size_t bitSize() const override { return m_; }
     size_t hashCount() const override { return k_; }
-    void unionWith(const BloomFilter& other) override;
-    void intersectWith(const BloomFilter& other) override;
+    void unionWith(const BloomFilter &other) override;
+    void intersectWith(const BloomFilter &other) override;
 
     bool getBit(size_t i) const override;
 

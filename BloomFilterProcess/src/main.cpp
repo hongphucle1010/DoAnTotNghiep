@@ -2,27 +2,33 @@
 #include <csignal>
 #include <iostream>
 
-namespace {
+namespace
+{
 
-BloomIPCServer* g_server = nullptr;
+    BloomIPCServer *g_server = nullptr;
 
-void onSignal(int) {
-    if (g_server) g_server->stop();
-}
+    void onSignal(int)
+    {
+        if (g_server)
+            g_server->stop();
+    }
 
-void setupSignalHandling(BloomIPCServer& server) {
-    g_server = &server;
-    std::signal(SIGINT, onSignal);
-    std::signal(SIGTERM, onSignal);
-}
+    void setupSignalHandling(BloomIPCServer &server)
+    {
+        g_server = &server;
+        std::signal(SIGINT, onSignal);
+        std::signal(SIGTERM, onSignal);
+    }
 
-void clearSignalHandling() {
-    g_server = nullptr;
-}
+    void clearSignalHandling()
+    {
+        g_server = nullptr;
+    }
 
-}  // namespace
+} // namespace
 
-int main() {
+int main()
+{
     BloomIPCServer server;
     setupSignalHandling(server);
     server.start();

@@ -3,10 +3,11 @@
 #include "bloom/service/BloomService.hpp"
 
 // Forward declarations for httplib
-namespace httplib {
-struct Request;
-struct Response;
-struct Server;
+namespace httplib
+{
+    struct Request;
+    struct Response;
+    struct Server;
 }
 
 /**
@@ -14,19 +15,20 @@ struct Server;
  * SRP: Handles only HTTP translation (input parsing, output serialization).
  * OCP: New endpoints added via registerRoutes without modifying existing handlers.
  */
-class BloomController {
+class BloomController
+{
 public:
-    explicit BloomController(BloomService& service);
+    explicit BloomController(BloomService &service);
 
     /// Registers all bloom filter routes on the given server.
-    void registerRoutes(httplib::Server& server);
+    void registerRoutes(httplib::Server &server);
 
 private:
-    void handleAdd(const httplib::Request& req, httplib::Response& res);
-    void handleMightContain(const httplib::Request& req, httplib::Response& res);
-    void handleRemove(const httplib::Request& req, httplib::Response& res);
-    void handlePointQuery(const httplib::Request& req, httplib::Response& res);
-    void handleRangeQuery(const httplib::Request& req, httplib::Response& res);
+    void handleAdd(const httplib::Request &req, httplib::Response &res);
+    void handleMightContain(const httplib::Request &req, httplib::Response &res);
+    void handleRemove(const httplib::Request &req, httplib::Response &res);
+    void handlePointQuery(const httplib::Request &req, httplib::Response &res);
+    void handleRangeQuery(const httplib::Request &req, httplib::Response &res);
 
-    BloomService& service_;
+    BloomService &service_;
 };

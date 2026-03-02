@@ -13,11 +13,12 @@
 /**
  * Fluent builder for constructing bloom filters.
  */
-class BloomBuilder {
+class BloomBuilder
+{
 public:
-    BloomBuilder& withConfig(const BloomConfig& config);
-    BloomBuilder& withBitArray(std::unique_ptr<BitArray> bits);
-    BloomBuilder& withIndexer(std::shared_ptr<IndexStrategy> indexer);
+    BloomBuilder &withConfig(const BloomConfig &config);
+    BloomBuilder &withBitArray(std::unique_ptr<BitArray> bits);
+    BloomBuilder &withIndexer(std::shared_ptr<IndexStrategy> indexer);
 
     std::unique_ptr<StandardBloomFilter> buildStandard();
     std::unique_ptr<BlockedBloomFilter> buildBlocked(size_t blockBytes = 0);
