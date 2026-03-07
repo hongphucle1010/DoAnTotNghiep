@@ -21,6 +21,9 @@ public:
     void run();
     void stop();
 
+    const std::string& host() const { return host_; }
+    int port() const { return port_; }
+
 private:
     std::string host_;
     int port_;
