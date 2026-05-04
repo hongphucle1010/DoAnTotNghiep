@@ -1,0 +1,34 @@
+\section{Data Type Supported}
+Although the mechanism of the Range Linear Hashing principally depends on the binary format of the integer key, it can also support for string, float and other types as long as they are comparable and ordered. The solution is to hash non-integer keys to integers, which preserve the order between them. For example, assuming that we have three non-integer keys named A, B and C with the condition that A < B , C, by leveraging a specific hashing technique, we convert them into 56, 80 and 82.\\
+
+\begin{algorithm}[H]
+\caption{String\_To\_Int(s)}
+\KwIn{s (String)}
+\KwOut{result (Integer)}
+
+$b \leftarrow \text{encode}(s, \text{'utf-8'})$;
+
+$b \leftarrow \text{truncate}(b, \text{MAX\_BYTES})$;
+
+$b \leftarrow \text{padRight}(b, \text{MAX\_BYTES}, b'\backslash x00')$;
+
+$result \leftarrow \text{intFromBytes}(b, \text{'big'})$;
+
+\Return $result$;
+
+\end{algorithm}
+
+We implement an algorithm to convert a string to an integer which can preserve original lexicographical order. At first, it converts the string into UTF-8 bytes and then normalizes it into a sequence with a fixed length determined by the MAX\_BYTES. In case the byte sequence length is smaller than the MAX\_BYTES, it pads in the right with b'\textbackslash x00'. Finally, it converts the bytes to integer in the big-endian order.
+
+\begin{algorithm}[H]
+\caption{Float\_To\_Int(f)}
+\KwIn{f (Float)}
+\KwOut{result (Integer)}
+
+$result \leftarrow \text{int}(f \times \text{FLOAT\_SCALE})$;
+
+\Return $result$;
+
+\end{algorithm}
+
+The algorithm converts a float by multiplying it with a constant, FLOAT\_SCALE, to shift the decimal point to the right end. When users initialize the Linear Range Hashing with float keys, they are asked the desired precision of the keys so that the Indexing can use an appropriate FLOAT\_SCALE. For example, if users format float keys with 2 decimal places, the FLOAT\_SCALE is 100, in the other case, if the keys are 3 decimal places, the FLOAT\_SCALE is set to 1000.

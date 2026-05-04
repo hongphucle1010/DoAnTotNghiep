@@ -1,0 +1,9 @@
+node_modules/
+coverage/
+
+# Local build/cache artifacts produced by system test harness
+.cache/
+
+# Common local noise
+*.log
+.DS_Store

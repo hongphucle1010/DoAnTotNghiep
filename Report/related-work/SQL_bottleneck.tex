@@ -1,0 +1,15 @@
+\subsection{Full Table Scans and Indexing Ineffectiveness}
+One of the main reason for the SQL degraded performance is full table scanning when indexing is inefficient due to some special query patterns. The work conducted by Graefe \cite{graefe1993query} points out the performance of B+ tree indexing declines considerably when the selectivity of queries is low and the predicates do not relate to indexed attributes. In large dataset, the analytical query usually results in scanning significant portions of tables, leading to unnecessary I/O overhead and latency.\\
+
+On the other hand, the work of Stonebraker et al. \cite{stonebraker2005cstore} indicates that the row-oriented database requires extra cost to scan entire a tuple just for a subset of attributes. Consequently, the size increment of data table leads to more I/O cost due to scanning, then it results in longer latency.
+
+\subsection{Query Optimizer Limitations}
+To decline a latency of queries, the RDBS heavily depends on the optimizer which works depends on the selectivity and cardinality estimation to find an optimal execution paths. The work conducted by Ioannidis and Christodoulakis \cite{Ioannidis1991Propagation} shows that the estimation errors relate to the size and skewness of data, resulting in the suboptimal execution plans chosen by the optimizer. Consequently, the poor join order, unsuitable join algorithms and unnecessary steps involve. \\
+
+In terms of complex queries such as multiple joins and predicates, the work of Leis et al. \cite{leis2015good} points out that the optimizer frequently estimates incorrectly the intermediate result sizes. As a result, it leads to higher cost of resource consumption such as CPU usage and memory.
+
+\subsection{Expensive Join and Aggregation Processing}
+In RDBS engine, the sort-based aggregations and hash joins require a lot of memory and when memory is exhausted, the intermediate results are stored to disk which increases the I/O frequency. The work of Graefe \cite{graefe1993query} shows that when the memory is full, the performance of join algorithms decline significantly. In addition, complex aggregation queries often lead to the full table scan which is not good for the engine performance.
+
+\subsection{I/O Bottlenecks}
+The disk I/O cost is one of the main cause for the poor execution performance. The work of Abadi et al. \cite{Abadi2008ColumnStore} shows that the traditional architectures of database engines are built to optimize for transactional workloads, however, it is not efficient for scan-heavy queries, resulting in the poor usage of storage bandwidth and memory hierarchies.

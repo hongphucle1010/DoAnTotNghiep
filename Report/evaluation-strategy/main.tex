@@ -1,0 +1,164 @@
+\chapter{Evaluation Strategy}
+
+\textit{This chapter outlines the evaluation strategy. The primary goal is to validate the correctness, feasibility, and architectural soundness of the proposed Bloom Filter–based acceleration library}
+
+\section{Evaluation Objectives}
+The evaluation focuses on the following objectives:
+\begin{itemize}
+    \item \textbf{Functional Correctness}:
+Verify that all supported operations (insert, delete, membership check, point query, and aggregate calculation) behave correctly and do not introduce false negatives.
+    \item \textbf{Architectural Validation}:
+Confirm that the system architecture, including process separation and IPC-based communication, functions as designed.
+
+    \item \textbf{Integration Feasibility}:
+Ensure that the Bloom Filter library can be integrated into an existing backend application without modifying the database engine.
+
+    \item \textbf{Consistency Assurance}:
+Validate that Bloom Filter metadata remains consistent with the database state during insert and delete operations.
+\end{itemize}
+
+\section{Evaluation Methodology}
+Evaluation is conducted through functional testing. For each supported use case, test scenarios are constructed to:
+\begin{itemize}
+    \item Insert data into the database and update Bloom metadata
+    \item Execute queries through the Bloom Filter driver
+    \item Verify returned results against direct database queries.
+\end{itemize}
+
+\section{Evaluation Scenarios}
+
+\subsection{Scenario 1: Membership Check Pruning}
+
+\textbf{Objective:}  
+Validate that the Bloom Filter can safely eliminate database queries for non-existent values.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Insert a predefined dataset into the database and update Bloom Filter metadata.
+    \item Issue membership check requests for values that are not present in the dataset.
+    \item Observe whether the backend application bypasses database access when the Bloom Filter returns a negative result.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item The Bloom Filter returns \texttt{false} for non-existent values.
+    \item No database query is executed.
+    \item The system responds correctly with a ``not found'' result.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Correctness of Bloom-based query pruning and absence of false negatives.
+
+\subsection{Scenario 2: Insert and Immediate Availability}
+
+\textbf{Objective:}  
+Verify that inserted values are immediately reflected in Bloom Filter metadata.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Insert a new record via the backend service.
+    \item Persist the record to the database.
+    \item Update Bloom Filter metadata through the driver.
+    \item Issue a membership check for the inserted value.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item The Bloom Filter returns \texttt{true} for the inserted value.
+    \item The database returns the corresponding record.
+    \item Bloom metadata remains consistent with the database state.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Correct synchronization between database updates and Bloom metadata.
+
+\subsection{Scenario 3: Deletion Consistency}
+
+\textbf{Objective:}  
+Ensure that delete operations do not introduce stale Bloom Filter metadata.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Insert a record and verify its existence.
+    \item Delete the record from the database.
+    \item Propagate the delete operation to the Bloom Filter process.
+    \item Issue a membership check and a point query for the deleted value.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item The deleted value is no longer returned by point queries.
+    \item Membership checks do not produce incorrect positives beyond expected Bloom Filter behavior.
+    \item System consistency is preserved.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Correct handling of delete operations and metadata maintenance.
+
+\subsection{Scenario 4: Point Query Using RangeLH Index}
+
+\textbf{Objective:}  
+Validate the correctness of point queries accelerated by the Range Linear Hashing (RangeLH) index.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Insert multiple records with indexed keys.
+    \item Issue point query requests through the Bloom Filter driver.
+    \item Retrieve record identifiers from the RangeLH index.
+    \item Fetch records from the database using the returned identifiers.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item Correct record identifiers are returned.
+    \item Database queries retrieve the correct records.
+    \item No unnecessary full-table scans are triggered.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Correct integration between the RangeLH index and backend query execution.
+
+\subsection{Scenario 5: Aggregate Calculation Over a Key Range}
+
+\textbf{Objective:}  
+Validate the correctness of aggregate calculations using RangeLH metadata.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Insert a dataset with numeric keys.
+    \item Define a query range and an aggregate function.
+    \item Execute the aggregate request via the Bloom Filter driver.
+    \item Compare the result with a direct database aggregation query.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item Aggregate results match database results.
+    \item The aggregation logic operates without accessing unrelated data.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Functional correctness of range-based aggregation logic.
+
+\subsection{Scenario 6: Process Separation and IPC Stability}
+
+\textbf{Objective:}  
+Verify correct behavior of IPC-based communication between the backend application and the Bloom Filter process.
+
+\textbf{Procedure:}
+\begin{enumerate}
+    \item Start the backend and Bloom Filter processes independently.
+    \item Issue concurrent requests from the backend.
+    \item Restart the Bloom Filter process and reload persisted metadata.
+    \item Re-issue membership and query requests.
+\end{enumerate}
+
+\textbf{Expected Outcome:}
+\begin{itemize}
+    \item IPC communication remains stable.
+    \item Bloom metadata is correctly restored after restart.
+    \item The backend application continues functioning without modification.
+\end{itemize}
+
+\textbf{Evaluation Focus:}  
+Architectural robustness and persistence correctness.

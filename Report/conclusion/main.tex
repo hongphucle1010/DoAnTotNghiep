@@ -1,0 +1,35 @@
+\chapter{Conclusion}
+\section{Summary}
+Bloom Filters and their extensions are well-known probabilistic data structures that offer space-efficient membership testing and fast query processing. These characteristics make them particularly suitable for modern backend systems, where reducing unnecessary database access can significantly improve overall system performance.\\
+
+This project investigated the application of Bloom Filters as an auxiliary indexing layer to enhance database query processing without modifying the underlying database engine. A key contribution of this work lies in the architectural design, which separates the backend application from the Bloom Filter logic through an independent process and a well-defined driver interface. This design ensures modularity, extensibility, and ease of integration into existing systems.\\
+
+The proposed system supports both membership-based pruning using Core Bloom Filters and range-oriented query acceleration through the integration of Range Linear Hashing. By combining these mechanisms, the library enables efficient handling of common backend operations such as existence checks, point queries, and aggregate calculations. \\
+
+Evaluation scenarios demonstrate that the system behaves correctly across all supported use cases, including insertions, deletions, membership checks, and range-based queries. While the evaluation primarily focuses on functional correctness and architectural validation, it provides sufficient evidence that the proposed approach is practical and implementable.\\
+
+Despite these contributions, certain limitations remain. The current evaluation does not include large-scale performance benchmarking, and the workloads used are limited in size and complexity. Additionally, the system focuses on a predefined set of query patterns and does not yet explore deeper integration with database query optimizers.
+\section{Future Work}
+Building upon the foundation established in this project, several promising directions for future work can be identified.\\
+
+One important extension is the comprehensive evaluation of system performance under diverse workloads. This includes measuring query latency, throughput, memory usage, and false positive impact across different Bloom Filter configurations and dataset sizes. Such evaluation would provide quantitative insights into the effectiveness of the proposed approach in real-world scenarios.\\
+
+Another direction involves enhancing the adaptability of the Bloom Filter layer. Techniques such as dynamic resizing, adaptive parameter tuning, and workload-aware configuration could be explored to improve efficiency under changing data distributions and access patterns.\\
+
+Further development of the Range Linear Hashing component is also a promising avenue. Supporting more complex range predicates, multi-dimensional indexing, and additional aggregate functions would broaden the applicability of the system to more advanced analytical queries.\\
+
+Finally, future work may investigate closer cooperation between the Bloom Filter layer and database query planners, while preserving the non-intrusive design philosophy. Such integration could enable more intelligent query optimization decisions without sacrificing portability or system independence.\\
+
+Figure~\ref{fig:timeline} gives the Gantt chart that illustrates the timeline of the project, showcasing the progression of tasks from inception to completion. The timeline is divided into distinct phases, each aligned with the objectives of the thesis.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{conclusion/timeline.png}
+    \caption{Timeline for the whole project development}
+    \label{fig:timeline}
+\end{figure}
+
+
+In summary, this project establishes an architectural foundation for Bloom Filter--based query acceleration. The proposed design demonstrates clear potential for extension and optimization, offering a pathway toward more efficient and scalable query processing systems.
+
+

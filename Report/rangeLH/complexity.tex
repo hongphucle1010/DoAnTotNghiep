@@ -1,0 +1,100 @@
+\section{Complexity Analysis}
+In the proposed indexing, we can control the false positive probability in the BloomRF through initial configurations, therefore, in this part, we assume that the probability is approximate to 0 $(p_{FP} \approx 0)$ for simplicity.\\
+
+The dyadic interval tree represented by the BloomRF has a fixed height $(h)$ which can be configured initially. When there is no false positive involved, the existence checking in each node returns reliable result, hence, there are no wrong paths traversed and no demand for backtracking. Consequently, the cost of tree traversal for finding the desired leaf node is always $O(h)$ in all situations.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Worker Discovery & $O(h)$ & $O(h)$ & $O(h)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of adjacent worker discovery}
+    \label{tab:complexity_worker_discovery}
+\end{table}
+
+In the best scenario of insertion, the corresponding Worker of the new element does exist so that there is no need to create new Worker and register it to the Master and the BloomRF. The process of insertion only needs two steps which are Worker fetching and element insertion, and each step is $O(1)$ in complexity, therefore, the whole process complexity is $O(1)$. In the worst scenario, the Master has a bad performance due to non-uniform distribution, the worst complexity for its operations is $O(n)$, where $n$ is the number of Workers stored in the Master. In addition, the corresponding Worker of a new  element does not exist, so that we need to create new one and run the adjacent worker discovery algorithm to link Workers. As a result, the total complexity for the worst case insertion is $O(n + h)$. In terms of the average case, the complexity is $O(h)$ as the Master has uniform distribution which can be maintained by its hashing mechanism.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Insertion & $O(n+h)$ & $O(h)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of insertion}
+    \label{tab:complexity_insertion}
+\end{table}
+
+In the best case of deletion, the steps are similar to the insertion ones, therefore, its complexity is also $O(1)$. However, Worker initialization does not happen in this operation, we do not need run the adjacent worker discovery, so the average complexity in this case is $O(1)$. In the worst case, similar to insert operation, the Master and Workers have the worst performance due to non-uniformed distribution, therefor, the complexity is $O(n+m)$, where $m$ is the total elements in the Workers.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Deletion & $O(n+m)$ & $O(1)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of deletion}
+    \label{tab:complexity_deletion}
+\end{table}
+
+In terms of point query, as its steps are similar to deletion ones, the complexity is the same with deletion complexity in the worst, the average and the best case.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Point Query & $O(n+m)$ & $O(1)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of point query}
+    \label{tab:complexity_pointQuery}
+\end{table}
+
+In the range query, we need to find the corresponding Worker of the start key, if it does not exist, we leverage the adjacent Worker discovery algorithm to find the previous Worker of its. In the worst case, besides the cost of adjacent worker discovery algorithm and bad performance of the Master, we need to add up the cost to traverse along the Worker chain to fetch all desired data. Therefore, the worst case complexity is $O(n+h+k)$, where $k$ is the number of matched Workers. In the average case, we can cut off the cost due to the poor Master performance, the complexity is $O(h+k)$, meanwhile, the complexity in the best case is $O(1)$, where the corresponding Worker does exist and the lookup range is covered by the Worker range.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Range Query & $O(n+h+k)$ & $O(h+k)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of range query}
+    \label{tab:complexity_rangeQuery}
+\end{table}
+
+In summary, the complexity of all operations in the worst, the average, and best case are presented as below:
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{|c|c|c|c|}
+        \hline
+        Algorithm & Worst & Average & Best \\
+        \hline
+        Worker Discovery & $O(h)$ & $O(h)$ & $O(h)$ \\
+        \hline
+        Insertion & $O(n+h)$ & $O(h)$ & $O(1)$ \\
+        \hline
+        Deletion & $O(n+m)$ & $O(1)$ & $O(1)$ \\
+        \hline
+        Point Query & $O(n+m)$ & $O(1)$ & $O(1)$ \\
+        \hline
+        Range Query & $O(n+h+k)$ & $O(h+k)$ & $O(1)$ \\
+        \hline
+    \end{tabular}
+    \caption{Complexity of all operations}
+    \label{tab:complexity_all}
+\end{table}

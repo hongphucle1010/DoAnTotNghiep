@@ -1,0 +1,11 @@
+---
+alwaysApply: true
+---
+
+Hiện tại có 3 thư mục:
+BloomFilterProcess: Chương trình chạy BloomFilter
+BloomFilterApplication: Ứng dụng có áp dụng BloomFilter (bằng cách gọi tới BloomFilterProcess). Viết bằng TypeScript + Express.js
+BloomFilterDriver: Library để application gọi tới process. Application sẽ dùng thư viện này
+
+3 thư mục này đều liên quan nhau, nhưng cách triển khai thì không bao giờ để chung như vậy (khác biệt giữa dev time và deploy time).
+Vậy nên không bao giờ ràng buộc 3 thư mục này với nhau.

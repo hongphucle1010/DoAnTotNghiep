@@ -1,0 +1,312 @@
+\chapter{Library Design}
+
+\textit{In chapter 5, we present the architectural design of the proposed SQL acceleration library}
+
+\section{Use case Design}
+The Use Case Diagram illustrates how external applications interact with the Bloom Filter–based acceleration library. This diagram focuses on the functional capabilities exposed by the library and clarifies the role of Bloom Filters in supporting query acceleration and lightweight analytics.
+
+
+\subsection{Actor}
+The system involves a single external actor - \textbf{Backend Application}, which represents client-side services or applications that utilize the Bloom Filter library to accelerate query processing, perform membership checking, and support analytical operations. The backend application is responsible for issuing data manipulation requests and queries to the library.
+
+\subsection{Use Cases}
+
+Figure~\ref{fig:use-case-diagram} presents the use case diagram of the proposed Bloom Filter–based acceleration library.  The diagram provides an overview of all functional capabilities exposed to the backend application.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\linewidth]{library-design/DoAnChuyenNganh_Architecture-Use case diagram.drawio.png}
+    \caption{Use case diagram}
+    \label{fig:use-case-diagram}
+\end{figure}
+
+
+\textbf{Add Value}
+
+This use case allows the backend application to insert a value into the Bloom Filter. The value is processed through multiple hash functions, and corresponding bits in the bit array are set. This operation is typically invoked during data insertion or update workflows to keep metadata synchronized with the underlying dataset.\\
+
+\textbf{Check Might Contain the Value}
+
+This use case enables the backend application to test whether a value may exist in the dataset. The Bloom Filter evaluates the membership query probabilistically by checking hashed bit positions. The operation guarantees no false negatives while allowing a configurable false positive rate. This use case is fundamental for query pruning and early elimination of impossible queries.\\
+
+\textbf{Point Query}
+
+The point query use case represents exact-match query acceleration. Before accessing the database engine, the backend application invokes this use case to verify whether a specific key may exist. If the Bloom Filter indicates non-existence, the query can be safely skipped, avoiding unnecessary database scans.\\
+
+\textbf{Calculate Aggregate Function}
+
+This use case supports lightweight aggregation operations, such as count estimation or pre-filtered aggregation, based on Bloom Filter metadata. By utilizing probabilistic membership information, the backend application can reduce the search space for aggregation queries or estimate results without scanning the entire dataset.\\
+
+\textbf{Delete Value}
+
+This use case allows the backend application to logically remove a value from the Bloom Filter metadata. Since standard Bloom Filters do not support deletion natively, this operation is implemented through design strategies such as counting Bloom Filters or metadata rebuilding. It ensures that the Bloom Filter remains consistent with data deletion operations in the underlying system.\\
+
+
+\section{Sequence Diagram Design}
+
+This section presents the dynamic behavior of the Bloom Filter library through a set of sequence diagrams. Each diagram corresponds to one primary use case identified in Section 5.2 and illustrates the interaction flow among system components over time.\\
+
+\subsection{Add Value}
+The operation begins with the backend service persisting the entity into the database. Only after the database confirms a successful insertion does the service notify the Bloom Filter driver to update the corresponding metadata. This ordering ensures that Bloom metadata never reflects data that does not exist in the database.
+
+Two execution paths are supported:
+\begin{itemize}
+    \item \textbf{Core Bloom Filter only}:
+The driver forwards the insertion event to the Core Bloom Library, which updates the Bloom Filter bit array and immediately persists the updated snapshot to file storage.
+
+    \item \textbf{RangeLH indexed}:
+The driver notifies the Range Linear Hashing (RangeLH) index, which updates the corresponding worker metadata and persists the updated index state.
+
+\end{itemize}
+
+In both cases, metadata persistence is performed synchronously to guarantee durability. The operation completes only after all components acknowledge successful updates.
+
+Figure~\ref{fig:seq-diagram-add-value} illustrates the sequence of interactions involved
+in the Add Value use case.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/Sequence-AddValue.png}
+    \caption{Sequence Diagram - Add value}
+    \label{fig:seq-diagram-add-value}
+\end{figure}
+
+\subsection{Check Might Contain}
+Upon receiving a membership check request, the backend service invokes the Bloom Filter driver, which forwards the request to the Core Bloom Library. The Bloom Filter evaluates the membership probabilistically and returns a boolean result.
+
+If the result indicates non-membership, the backend service immediately returns a “not found” response to the user without querying the database. If the result indicates possible membership, the service proceeds with a deterministic database query to retrieve the actual record.
+
+Figure~\ref{fig:seq-diagram-check-mightcontain} depicts the interaction flow for the
+Check Might Contain use case, highlighting how probabilistic membership
+checking is used for early query pruning.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/Sequence-CheckMightContain.png}
+    \caption{Sequence Diagram - Check Might Contain the Value}
+    \label{fig:seq-diagram-check-mightcontain}
+\end{figure}
+
+\subsection{Delete Value}
+Deletion always begins with removing the record from the database, reinforcing the database’s role as the authoritative data source. After a successful deletion, the backend service notifies the Bloom Filter driver to update metadata.
+
+Two deletion strategies are supported:
+\begin{itemize}
+    \item \textbf{Core Bloom Filter only}:
+A Counting Bloom Filter is used to decrement counters associated with the deleted value, followed by immediate persistence of the updated Bloom snapshot.
+    \item \textbf{RangeLH indexed}:
+The RangeLH index removes the corresponding pointer and updates worker-level metadata, which is then persisted.
+\end{itemize}
+
+This design avoids stale metadata and ensures that Bloom structures do not reference deleted records.
+
+Figure~\ref{fig:seq-diagram-delete-value} shows the sequence of operations performed
+during the Delete Value use case, emphasizing the database-first deletion
+policy to maintain metadata consistency.
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/Sequence-DeleteValue.png}
+    \caption{Sequence Diagram - Delete value}
+    \label{fig:seq-diagram-delete-value}
+\end{figure}
+
+\subsection{Point Query}
+Figure~\ref{fig:seq-diagram-point-query} (Point Query sequence diagram) illustrates how exact-match queries are accelerated using the RangeLH index.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/Sequence-PointQuery.png}
+    \caption{Sequence Diagram - Point Query}
+    \label{fig:seq-diagram-point-query}
+\end{figure}
+
+
+Instead of querying the database directly, the backend service requests the Bloom Filter driver to locate the record identifier associated with a given key. 
+The driver delegates this request to the RangeLH index, which performs an efficient point lookup.
+
+If the index reports that no record exists, the service immediately returns a “not found” response. Otherwise, the service retrieves the actual record from the database using the returned record identifier.
+
+This approach minimizes database lookups and enables constant-time query pruning.
+
+
+\subsection{Aggregate Calculation}
+Figure~\ref{fig:seq-diagram-aggregation-calculation} (Aggregate Calculation sequence diagram) demonstrates how range-based aggregate queries are supported using RangeLH metadata.\\
+The backend service delegates the aggregation request to the Bloom Filter driver, which forwards it to the RangeLH index. The index processes the request using its internal metadata and returns the computed result.
+In this design, aggregate calculations can be partially or fully handled by metadata, significantly reducing the need for expensive full-table scans in the database.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/Sequence-AggregationCalculation.png}
+    \caption{Sequence Diagram - Aggregation Calculation}
+    \label{fig:seq-diagram-aggregation-calculation}
+\end{figure}
+
+\section{Component Diagram}
+Figure~\ref{fig:component-diagram} presents the static architectural structure of the proposed system and illustrates how responsibilities are divided among major components. The design emphasizes clear separation of concerns, process isolation, and interface-based communication to ensure modularity and extensibility.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/DoAnChuyenNganh_Architecture-Component Diagram.drawio.png}
+    \caption{Component Diagram}
+    \label{fig:component-diagram}
+\end{figure}
+
+The system is organized into three primary logical groups:
+\vspace{-3mm}
+\begin{enumerate}
+    \item Backend Application
+\vspace{-3mm}
+    \item Bloom Filter Process
+\vspace{-3mm}
+    \item Database System
+\end{enumerate}
+Each group encapsulates a specific responsibility and communicates with others exclusively through interfaces.
+
+\subsection{Bloom Filter Process}
+The Bloom Filter process is implemented as an independent execution unit responsible for maintaining probabilistic metadata structures. This process contains two main components:
+\begin{itemize}
+    \item \textbf{Core Bloom Filter Component}: 
+    Implements basic Bloom Filter operations such as value insertion, membership checking, and deletion. It exposes its functionality through the IBloom interface.
+    \item \textbf{Range Linear Hashing Index Component}:
+Implements the Range Linear Hashing (RangeLH) mechanism to support point queries and range-based operations. This component exposes the IRangeLHIndex interface.
+\end{itemize}
+
+\subsection{Backend Application Components}
+The Backend Application acts as the orchestrator of all system interactions. It consists of the following components:
+\vspace{4mm}
+
+\textbf{Service Layer}
+
+Handles business logic and user requests. It coordinates database operations and invokes Bloom-based acceleration when appropriate. The Service Layer communicates with the Bloom Filter Driver through the IDriver interface and with the database through the IDataAccess interface.\\
+
+\textbf{Bloom Filter Driver}
+
+Serves as an abstraction layer between the backend application and the Bloom Filter process. The driver translates high-level requests into Bloom-specific operations and routes them to either the Core Bloom Filter or the RangeLH Index based on indexing configuration.
+
+The driver depends on:
+\vspace{-2mm}
+\begin{itemize}
+    \item \texttt{IBloom} for core Bloom Filter operations,
+\vspace{-2mm}
+    \item \texttt{IRangeLHIndex} for range-aware indexing operations.
+\end{itemize}
+
+This design allows the backend to remain agnostic of Bloom Filter implementation details.\\
+
+\textbf{Data Access Layer (DAL)}
+
+Encapsulates all direct interactions with the relational database. The DAL exposes data persistence and retrieval functionality via the IDataAccess interface, ensuring that database-specific logic is isolated from the service layer.
+
+\subsection{Database Component}
+
+The Database component represents the relational database management system that stores persistent application data. It is accessed exclusively through the Data Access Layer. 
+
+\subsection{Interface}
+
+A key design principle illustrated in the component diagram is the use of interfaces for inter-component communication. The system defines the following interface contracts:
+\begin{itemize}
+    \item \textbf{\texttt{IBloom}}:
+Abstracts core Bloom Filter operations such as insertion, membership checking, and deletion.
+
+    \item \textbf{\texttt{IRangeLHIndex}}:
+Abstracts range-aware indexing operations, including point queries and aggregate calculations.
+
+    \item \textbf{\texttt{IDriver}}:
+Decouples the Service Layer from Bloom Filter implementation details and routing logic.
+
+    \item \textbf{\texttt{IDataAccess}}:
+Isolates persistence-related operations from business logic, providing a stable contract for database interactions.
+
+    \item \textbf{\texttt{Data}}:
+Represents the low-level data communication interface between the Data Access Layer and the Database, encapsulating query execution and data exchange mechanisms.
+
+\end{itemize}
+
+\section{Deployment Diagram}
+
+Figure~\ref{fig:deployment-diagram} the physical runtime environment of the proposed system and the allocation of software processes to hardware nodes. This diagram clarifies how the backend application, Bloom Filter process, and database server are deployed and how they communicate at runtime.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{library-design/DoAnChuyenNganh_Architecture-Deployment Diagram.drawio.png}
+    \caption{Deployment Diagram}
+    \label{fig:deployment-diagram}
+\end{figure}
+
+The system consists of the following deployment nodes:\\
+
+\textbf{Application Host}: 
+Represents the execution environment where application-level services are deployed. This host runs a backend application instance as well as a dedicated Bloom Filter process that communicates with the backend application via IPC.\\
+
+\textbf{Database Server}:
+Represents a separate server hosting the relational database management system. It stores persistent application data and is accessed remotely by backend application instances.
+
+\section{Class Diagrams}
+
+The class design is divided into two main parts, reflecting the architectural separation between the backend application and the Bloom Filter process:
+    \vspace{-3mm}
+\begin{itemize}
+    \item Bloom Filter Driver
+    \vspace{-3mm}
+    \item Bloom Filter Process
+\end{itemize}
+
+\subsection{Bloom Filter Driver}
+Figure~\ref{fig:class-diagram-bf-driver} models how the service layer of backend application interacts with Bloom Filter services through a driver abstraction.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{library-design/Class Diagram - Bloom Filter Driver.png}
+    \caption{Class Diagram - Bloom Filter Driver}
+    \label{fig:class-diagram-bf-driver}
+\end{figure}
+
+The \texttt{ApplicationService} class represents the backend service layer responsible for handling business logic. Instead of directly interacting with Bloom Filter internals, it depends on the \texttt{BloomFilterDriver} interface. This design decouples application logic from the underlying indexing mechanism and communication protocol.\\
+
+
+The \texttt{BloomFilterDriver} interface defines all operations exposed to the backend, including membership checks, insert and delete operations, point queries, range queries, and aggregate calculations. This interface serves as a stable contract between the backend application and the Bloom Filter process.\\
+
+The \texttt{IPCBloomFilterDriver} class provides a concrete implementation of this interface. It acts as a facade that translates driver calls into IPC requests. Communication with the Bloom Filter process is handled by the \texttt{BloomIPCClient}, which encapsulates all inter-process communication details.\\
+
+To ensure protocol flexibility and extensibility, serialization logic is abstracted through the \texttt{DriverSerializer} interface. The current implementation uses a JSON-based serializer, but alternative formats can be introduced without modifying driver logic.\\
+
+
+Command and response objects are explicitly modeled using \texttt{DriverCommand}, \texttt{DriverResponse}, and the \texttt{CommandType} enumeration. This explicit modeling clarifies supported operations and simplifies protocol evolution.
+
+\subsection{Bloom Filter Process}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\linewidth]{library-design/Class Diagram - Bloom Filter Process.png}
+    \caption{Class Diagram - Bloom Filter Process}
+    \label{fig:class-diagram-bf-process}
+\end{figure}
+
+Figure~\ref{fig:class-diagram-bf-process} presents the class diagram of the Bloom
+Filter process, illustrating the internal structure and collaboration among
+components responsible for request handling, indexing coordination, and
+metadata persistence.
+\vspace{3mm}
+
+The \texttt{BloomIPCServer} receives incoming requests and delegates them to the \texttt{BloomRequestHandler}. The handler performs request dispatching and forwards validated commands to the \texttt{BloomIndexCoordinator}, which acts as the central coordinator within the process.
+\vspace{3mm}
+
+The \texttt{BloomIndexCoordinator} orchestrates operations across two indexing mechanisms:
+\vspace{-3mm}
+\begin{itemize}
+    \item Core Bloom Filter metadata, managed by \texttt{BloomFilterRepository}
+    \vspace{-3mm}
+    \item Range-based indexing, implemented by the \texttt{RangeLHIndex}
+\end{itemize}
+
+Bloom Filter management is abstracted via the \texttt{BloomFilterRepository} interface.
+\vspace{3mm}
+
+The \texttt{PersistentBloomFilterRepository} implementation ensures that Bloom Filter updates are persisted immediately using a \texttt{BloomFilterStore}, supporting durability and recovery.
+\vspace{3mm}
+
+The core Bloom Filter logic is defined by the \texttt{BloomFilter} interface and implemented by multiple variants, including standard, blocked, and counting Bloom Filters. This hierarchy allows the system to support different performance and functionality trade-offs while sharing a common abstraction.
+\vspace{3mm}
+
+Low-level bit storage, hashing, and index generation are decoupled using dedicated interfaces (BitArray, Hasher, and IndexStrategy). Configuration and construction of Bloom Filters are handled through the \texttt{BloomConfig} and \texttt{BloomBuilder} classes, following the builder pattern to simplify instantiation and configuration management.

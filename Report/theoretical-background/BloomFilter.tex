@@ -1,0 +1,103 @@
+\section{Bloom Filter}
+\subsection{General Design}
+The Bloom Filter is a space-efficient probabilistic data structure that supports set membership queries. It provides a simple mechanism to check whether an element belongs to a set in a probabilistic way. To be specific, if the Bloom Filter confirms an element to be a member of the set, there is a chance that it is not; however, the Bloom Filter never claims the absence of existing elements. Therefore, there is no false negative in the Bloom Filter, although it does have false positives which can be controlled based on the initial configurations. \cite{Tarkoma2012Bloom}\\
+
+\begin{figure}[H]
+    \centering 
+    \includegraphics[width=1\textwidth]{theoretical-background/images/BloomFilter.png} 
+    
+    \caption{The Bloom Filter illustration \cite{Tarkoma2012Bloom}}
+    \label{fig:BF}
+\end{figure}
+
+In the design of the Bloom Filter, there is an array of m bits which are set to 0 initially, used to mark the existence of $n$ elements in a set $S = \{x_1, x_2, ..., x_n\}$. To mark elements, it leverages $k$ independent hash functions ($h_i(x) \text{ for } 1 \leq i \leq k$) to map $n$ elements into m bits uniformly. Whenever a new element is added, it is mapped by $k$ hash functions to $k$ bits in the array, then all these bits are set to 1 regardless of the previous states of the bits. In the membership checking, an element is also hashed to $k$ bits, and the Bloom Filter only claims the existence if all these bits are 1. However, there is a chance that some of those 1 bits are not set by the checked element, but from other ones, which leads to a false positive error.
+
+\begin{figure}[ht]
+    \centering 
+    \includegraphics[width=1\textwidth]{theoretical-background/images/false_positive_bf_demo.png} 
+    
+    \caption{The Bloom Filter operation examples \cite{Tarkoma2012Bloom}}
+    \label{fig:BF_demo}
+\end{figure}
+
+\begin{algorithm}[ht]
+\caption{Add(element)}
+\KwIn{element}
+
+\For{j = 1 \KwTo k}{
+    $ i \leftarrow h_j(element)$;
+    
+    \If{$array[i] == 0$}{
+        $array[i] \leftarrow 1$;
+    }
+}
+
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{Check(element)}
+\KwIn{element}
+\KwOut{Boolean}
+$ m \leftarrow True$;
+
+$ j \leftarrow 1$;
+
+\While{$m  \textbf{ and } j\leq k$ }{
+    $i \leftarrow h_j(element)$;
+    
+    \If{$array[i] == 0$}{
+        $m \leftarrow False$;
+    }
+    $j \leftarrow j + 1$;
+}
+\Return m
+\end{algorithm}
+
+There are factors affecting to the performance of the Bloom Filter, especially the false positive phenomenon. Although the false positive rate can be reduced by adding more hash functions, it does increase the computational cost. On the other hand, expanding more space can also decline the false positive rate, but it makes the Bloom Filter less memory efficient. Therefore, whenever applying the Bloom Filter in a specific context, we need to consider the trade-offs to find the most suitable configurations.
+
+\subsection{False Positive Probability}
+Assuming that each hash function maps to bits equally in the array. Let denote $k$ as a number of hash functions, $n$ as an expected number of elements and $m$ as the length of the array, then the false positive probability can be calculated through the following formula:
+\[
+\left( 1 - e^{-kn/m} \right)^{k}
+\]
+Firstly, when a new element is added to the Bloom Filter, the probability for a certain bit that is not set to 1 by a hash function is:
+\[
+1 - \frac{1}{m}
+\]
+Then we have $k$ hash functions, the probability for all of them do not set 1 to that bit is:
+\[
+\left( 1 - \frac{1}{m} \right)^{k}
+\]
+Next, there are $n$ elements are inserted, the probability for the bit still remains 0 is:
+\[
+\left( 1 - \frac{1}{m} \right)^{kn}
+\]
+Therefore, the probability for that bit to be 1 is:
+\[
+1 - \left( 1 - \frac{1}{m} \right)^{kn}
+\]
+Consequently, if an element is not in the set, the probability for its corresponding $k$ bits are all in 1 is:
+\[
+\left( 1 - \left( 1 - \frac{1}{m} \right)^{kn} \right)^{k}
+\]
+As the $e^{-kn/m}$ is a close approximation of $\left( 1 - \frac{1}{m} \right)^{kn}$, we get:
+\[
+\left( 1 - \left( 1 - \frac{1}{m} \right)^{kn} \right)^{k} \approx \left( 1 - e^{-kn/m} \right)^{k}
+\]
+
+If we minimize the $\left( 1 - e^{-kn/m} \right)^{k}$ with respect to k, we can have a formula to calculate the optimal $k$ involves the minimum false positive probability. To get it, the $\left( 1 - e^{-kn/m} \right)^{k}$ is taken the derivative and equal to 0:
+\[
+k_{opt} = \frac{m}{n} \ln 2 \approx \frac{9m}{13n}.
+\]
+If we place the $k_{opt}$ back to the $\left( 1 - e^{-kn/m} \right)^{k}$ to find the minimum probability, then we get:
+\[
+p = \left( 1 - e^{-kn/m} \right)^{k} = \left(\frac{1}{2}\right)^{\frac{m}{n}\ln2} \approx 0.6185^{m/n}.
+\]
+Consequently, we find the relation between $m$ and $n$:
+\[
+\frac{m}{n} \geq \frac{1}{\ln2}
+\]
+Finally, we also get a formula to calculate $m$ based on $n$ and $p$:
+\[
+m = - \frac{n\ln p}{(\ln2)^2}
+\]

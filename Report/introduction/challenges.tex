@@ -1,0 +1,23 @@
+\section{Challenges}
+While developing the solutions, we encounter the following problems:
+\begin{itemize}
+    \item \textbf{RDBS Root Causes:} Many root causes for low performance lie deep within the internal mechanisms of RDBS, such as query optimization, indexing, and storage engines; therefore, it is challenging to study and directly access them.
+    
+    \item \textbf{Performance Criteria:} There are always trade-offs between speed, memory efficiency, and scalability; therefore, developing solutions that perform well across all criteria is a hard task.
+    
+    \item \textbf{RDBS Integration:} Determining the most effective way to integrate with RDBS is challenging. Many possible strategies, such as building a plugin or a SQL rewriting layer, have their own advantages and disadvantages in terms of complexity and performance.
+
+    \item \textbf{Data Consistency:} The library must be synchronized with the latest status of RDBS to avoid data inconsistency, which is difficult in highly dynamic telecom workloads with frequent updates.
+\end{itemize}
+
+To resolve these problems, we will:
+\begin{itemize}
+    \item \textbf{Study RDBS internals:} Analyze core mechanisms of the database engine to find out which operations cause much latency and which query types can be boosted externally.
+    
+    \item \textbf{Define criteria:} Examine the telecom context to find out which performance factors are most critical. Study related work to identify feasible approaches for mitigating limitations.
+    
+    \item \textbf{Evaluate Integration Strategies:} Research the integration mechanism of similar products and compare their advantages and limitations to determine the most appropriate solutions in our context.
+    
+    \item \textbf{Design Consistency Mechanisms:} Design the solution to manage database operations for users and implement a mechanism to ensure data consistency in the library.
+\end{itemize}
+    

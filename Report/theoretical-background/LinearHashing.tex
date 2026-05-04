@@ -1,0 +1,110 @@
+\section{Linear Hashing}
+Linear Hashing is a special hashing technique which can expand incrementally without constructing a new one \cite{ChronisDelis2021LinearHashing}. The main idea of this technique is that one bucket is split into two buckets whenever a number of items reach a certain level, instead of doubling all buckets like extensible hashing. To keep track the increment, it leverages a split pointer to determine which buckets are split next and a sequence of ordered hashing functions $(h_1, h_2, \dots)$ to distribute elements into buckets. The primary purpose of the mechanism is to double the number of buckets, but it does gradually by increasing one bucket at a time until the number is double, and each double progress is called a round. The round is a full cycle of splitting all existing buckets, when a cycle finishes, it does a new round by starting split the first bucket again.\\
+
+In terms of the hashing function family, it is worth noting that the range of hash function $h_{i+1}$ should be twice as large of the range of $h_i$. If we denote $m$ as initial number of buckets and $i$ is the current round $(0,1,2,\dots)$, the formula of family hashing function is:
+\[
+h_i(key) = key \mod{2^{i}m}
+\]
+
+The split pointer, denoted as $p$, is used to keep track which bucket is split next. When the occupation rate reaches a certain level, the bucket pointed by $p$ is split, then the $p$ moves to the next bucket $( p \leftarrow p+1)$. Whenever the last existing bucket is split, the pointer $p$ comes back to the first bucket as a new round starts. To determine when to split a bucket, it compares the determined threshold with the current occupation rate, defined as below:
+\[
+\lambda = \frac{\textit{Total number of keys}}{\textit{Total capacity of non-overflow buckets}}
+\]
+
+\begin{algorithm}[ht]
+\caption{Lookup(key)}
+\KwIn{key}
+\KwOut{record associated with key, or \textbf{null} if not found}
+
+% Compute initial bucket index
+$b\_index \leftarrow h_i(key)$;
+
+% Determine whether the bucket has already been split
+\If{$b\_index < p$}{
+    $b\_index \leftarrow h_{i+1}(key)$;
+}
+
+% Scan the target bucket and its overflow chain
+$bucket \leftarrow \text{GetBucket}(b\_index)$;
+
+\While{$bucket \text{ is } \textbf{ not } \textbf{null}$}{
+    \ForEach{record $r$ in bucket}{
+        \If{$r.key = key$}{
+            \Return $r$\;
+        }
+    }
+    $bucket \leftarrow bucket\text{.nextOverflow}()$;
+}
+
+\Return \textbf{null}\;
+\end{algorithm}
+
+Whenever we do key-lookup in inserting, deleting or point query, we use the hash function $h_i$ where $i$ is the current round, if the result of $h_i$ is less than the value of $p$, we have to redo it with $h_{i+1}$. Furthermore, when a number of keys exceeds the capacity of a bucket, it adds a new key to a corresponding overflow bucket, which can be implemented by a linked list.
+
+\begin{algorithm}[ht]
+\caption{Insert(key, value)}
+\KwIn{key, value}
+\KwOut{None}
+
+% Compute initial bucket index
+$b\_index \leftarrow h_i(key)$;
+
+% Determine whether the bucket has already been split
+\If{$b\_index < p$}{
+    $b\_index \leftarrow h_{i+1}(key)$;
+}
+
+% Step 2: Insert into bucket or overflow
+$bucket \leftarrow \text{GetBucket}(b\_index)$;
+
+\If{$\text{IsFull}(bucket)$}{
+    % Add to overflow chain
+    $bucket.\text{InsertIntoOverflow}(key, value)$;
+}
+\Else{
+    $bucket.\text{InsertIntoBucket}(key, value)$;
+}
+
+% Step 3: Check load factor and decide if a split is needed
+\If{$\lambda_{current} > \lambda_{\max}$}{
+    $\text{SplitBucket}(p)$;
+
+    $p \leftarrow p + 1$;
+
+    % If the round finishes, reset pointer and level
+    \If{$p = 2^{i}m$}{
+        $p \leftarrow 0$;
+        
+        $i\leftarrow i+ 1$\;
+    }
+}
+\end{algorithm}
+
+\begin{algorithm}[ht]
+\caption{Delete(key)}
+\KwIn{key}
+\KwOut{True if deletion succeeded, False otherwise}
+
+% Compute initial bucket index
+$b\_index \leftarrow h_i(key)$;
+
+% Determine whether the bucket has already been split
+\If{$b\_index < p$}{
+    $b\_index \leftarrow h_{i+1}(key)$;
+}
+$bucket \leftarrow \text{GetBucket}(b\_index)$;
+
+% Step 2: Scan bucket and overflow chain
+\While{$bucket \text{ is } \textbf{ not } \textbf{null}$}{
+    \ForEach{record $r$ in bucket}{
+        \If{$r.key = key$}{
+            $bucket.\text{RemoveRecord}(r)$;
+
+            \Return \textbf{True};
+        }
+    }
+    $bucket \leftarrow bucket.\text{nextOverflow}()$;
+}
+
+\Return \textbf{False}\;  % key not found
+\end{algorithm}

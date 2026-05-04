@@ -1,0 +1,104 @@
+\section{Bloom Range Filter}
+The Bloom Range Filter (BloomRF), which is first introduced by Bernhard Mößner et .al \cite{mossner2022bloomrf}, is a special Bloom Filter variant which not only supports membership query for an element, but also for a range of items. The data structure of the Bloom RF is the same with the ordinary Bloom Filter one which is an array of bits; however, the main difference is on the way it utilizes hash functions to store ranges, consequently, the dyadic interval tree can be represented.
+
+\subsection{Dyadic Interval Tree}
+\label{subsec:DItree}
+The dyadic interval is a range whose boundaries are aligned to powers of two, it has the following form with $k$ and $n$ are integers:
+\[
+[\frac{k}{2^n}, \frac{k+1}{2^n}]
+\]
+Each dyadic interval can be split into two intervals children in an equal length, therefore, any intervals fit perfectly inside their ancestors and there are not any intervals partially overlapping with each other. Thus, the intervals can form a hierarchical nested structure which is similar to a complete binary tree, in this case, we call that nested structure as a dyadic interval tree. In the tree, the level 0 is on leaf node and the highest level belonged to the root node, hence, each interval on level $l$ can be separated into two intervals in level $l-1$. In addition, each interval in the level $l$ has a range of $2^l$ elements. If we have a domain containing $d$ bit, we can represent all its dyadic intervals by the tree with $d+1$ levels. For example, assuming that we have a non-negative integer domain with $d=3$ bits, we need $d+1=4$ levels in the dyadic interval tree to represent all of its range. The intervals in each level are: level 0 ([0,0], [1,1],..., [7,7]), level 1 ([0, 1], [2, 3], ... [6, 7]), level 2 ([0, 3], [4, 7]), level 3 ([0, 7]).
+
+\begin{figure}[ht]
+    \centering 
+    \includegraphics[width=1\textwidth]{theoretical-background/images/DITree_integer.png} 
+    
+    \caption{The Decimal Dyadic Interval Tree}
+    \label{fig:DITree-Decimal}
+\end{figure}
+
+In terms of a binary key, its prefixes represent the corresponding ancestor dyadic intervals. For example, assuming that we have a 3-bit key '1 0 1', the dyadic intervals in tree levels are: '1 0 1' (Level 0), '1 0 \_' (Level 1), '1 \_ \_' (Level 2) and '\_ \_ \_' (Level 3).
+
+\begin{figure}[ht]
+    \centering 
+    \includegraphics[width=1\textwidth]{theoretical-background/images/DITree_binary.png} 
+    
+    \caption{The Binary Dyadic Interval Tree}
+    \label{fig:DITree-Binary}
+\end{figure}
+
+\subsection{BloomRF Mechanism}
+To store the key and ranges which the key belongs to, the BloomRF encodes the key and all its prefixes as well. In convention, it uses $code(y)$ notation to represent a sequence of corresponding bit-array positions of the key $y$. Besides, it also introduces $code(y_i)_i$ as the prefix of $code(y)$ on level $i$ $(l_i)$ to represent a corresponding ancestor interval of key $y$ on level $i$ $(l_i)$ the dyadic interval tree. It is worth noting that $y_i$ is also the prefix of $y$ on level $i$ $(l_i)$.
+
+The $y_i$ can be obtained by shifting right $y$ by $l_i$ bits:
+\[
+y_i = y >> l_i
+\]
+The $code(y_i)_i$ is obtained by leveraging the first $k-1$ hash functions of $code(y)$, in this case, $k$ is equal to the number of levels in the dyadic interval tree:
+\[
+code(y_i)_i = (h_{k-1}(y_{k-1}),\, h_{k-2}(y_{k-2}),\, \ldots,\, h_i(y_i))
+\]
+Therefore, the formula for $code(y)$ is:
+\[
+code(y) = (h_{k-1}(y_{k-1}),\, h_{k-2}(y_{k-2}),\, \ldots,\, h_0(y_0))
+\]
+
+When the BloomRF adds new elements, named $y$, it sets all bits in $code(y)$ to 1, in case of checking membership, it only claims the existence if all the bits in $code(y)$ are 1. For example, assuming that we have 3-bit key '1 0 1', then bits in the array set to 1 are:
+
+\begin{table}[H]
+\centering
+\begin{tabular}{|c|c|c|}
+\hline
+Level & Hashing  & Bit position\\
+\hline
+2  & $code(1)_2$ & 15  \\
+1  & $code(10)_1$ & 3  \\
+0  & $code(101)_0$ & 9  \\
+\hline
+\end{tabular}
+\end{table}
+
+As mentioned above, if the key is in 32-bit length, the dyadic interval has 33 levels $(l=33)$ and we need up to 32 hash functions ($k=32$) to encode all its prefixes, which seriously degrades the performance due to the computational overhead. Thus, we only consider to decode some levels where \mbox{$(l_{k-1} \geq l_{k-2)} \geq ... \geq l_0)$}. The figure \ref{fig:prefix-hashing-example} gives an overview illustration of the hashing mechanism.
+
+\begin{figure}[ht]
+    \centering 
+    \includegraphics[width=0.8\textwidth]{theoretical-background/images/prefix_hashing_example.png} 
+    
+    \caption{The BloomRF Hashing Mechanism illustration \cite{mossner2022bloomrf}}
+    \label{fig:prefix-hashing-example}
+\end{figure}
+
+Next, we need to determine how many levels and a corresponding number of hash functions ($k$). The simple way is to get equidistant levels where there is always a distance $\Delta$ between two adjacent levels, therefore we have a number of hash functions is:
+\[
+k = \left\lceil \frac{d + 1}{\Delta} \right\rceil
+\]
+In the other hand, if we have a set of elements represent by $d$ bits, then a range of the set is $2^d$. As mentioned above in the subsection \ref{subsec:DItree}, each interval in a level $l$ has a range of $2^l$ elements, therefore, the number of intervals in the level $l$ is:
+\[
+\textbf{Number of intervals }(\textbf{level }l) = 2^{d-l}
+\]
+In the dyadic interval tree, the high levels expand very wide, if the number of intervals in level $l$ is smaller than or equal to the number of keys, all the intervals contain keys, then all bits indicating them are set to 1. Therefore, these intervals are always claimed for the existence, we can boost up the computation by omitting hash functions used to test these saturated levels. In this case, we have:
+\begin{alignat*}{2}
+       &\quad & 2^{d-l} &\approx n \\
+\iff   &\quad & d - l   &\approx \log_2 n \\
+\iff   &\quad & l       &\approx d - \log_2 n
+\end{alignat*}
+
+We got $l \approx d - \log_2 n$ as the highest level which is useful, the higher levels of it are saturated, we only use levels below it and itself. Then, the number of hash functions we need is:
+\[
+k = \left\lceil \frac{l}{\Delta} \right\rceil = \left\lceil \frac{d - \log_2 n}{\Delta} \right\rceil
+\]
+
+\subsection{Piecewise-Monotone Hash-Functions}
+The second core idea of the BloomRF is Piecewise-Monotone Hash-Functions (PMHF) which allows placing bits of sibling intervals in the same level side by side to preserve local order. By this way, we can check all the bits of intervals on level $l_i$ in a single memory access. The formula of this special hash function is:
+\[
+MH_i(y_i) = \left( h_i ( y_i \gg (\Delta - 1))  \bmod \frac{m}{2^{\Delta-1}} \right) \ll (\Delta - 1) + y_i \mathbin{\&} ( 2^{\Delta} - 1 )
+\]
+Each interval on the level $l_i$ is the parent of at most $2^{\Delta}$ children intervals in level $l_{i-1}$, therefore, the children are different with each other at the least $\Delta$ significant bits, the rest bits are the same. We can divide a children group of an internal node into two subset groups (better granularity) whose elements are placed adjacently in the bit array. Consequently, the least significant $\Delta - 1$ bits of a prefix $y_i$ are preserved, so the $y_i$ is shifted right by $\Delta - 1$ bits and the $h_i$ does hash on the rest. At this point, it divides the bit-array into logical words of size $2^{\Delta-1}$ so there are total $\frac{m}{2^{\Delta-1}}$ words where $m$ is the length of the array. The $\left( h_i ( y_i \gg {\Delta-1} )  \bmod \frac{m}{2^{\Delta-1}} \right)$ does select which word the prefix belongs to, meanwhile, the $y_i \mathbin{\&} ( 2^{\Delta} - 1 )$ does extract the least $\Delta$ significant bits by applying the mask $2^{\Delta} - 1$. Finally, the least $\Delta-1$ significant bits are appended to the word identity which now is shifted left back to make room for $\Delta-1$ bits.
+
+\begin{figure}[ht]
+    \centering 
+    \includegraphics[width=1\textwidth]{theoretical-background/images/PMHF_sample.png} 
+    
+    \caption{The PMHF sample encoding \cite{mossner2022bloomrf}}
+    \label{fig:PMHF_sample}
+\end{figure}

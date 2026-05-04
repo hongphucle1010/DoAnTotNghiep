@@ -1,0 +1,38 @@
+\section{General Design}
+In the design, we uses many Linear Hashing storing keys, one of them is called Master and the others are Workers. On the other way, we also utilize BloomRF, a special Bloom Filter supporting range membership checking, to keep track the order of keys.
+
+\begin{figure}[H]
+    \centering 
+    \includegraphics[width=1\textwidth]{rangeLH/images/RangeLH_Design.png} 
+    
+    \caption{The design of Range Linear Hashing}
+    \label{fig:rangeLH}
+\end{figure}
+
+\subsection{Two Layer Storage}
+The indexing leverages two layers of Linear Hashing to manage key-value pairs. The lower layer consists of many Workers used to store key-value pairs, whose keys are optionally unique and values are record ids in the below database. The upper layer which is the Master, is used to manage all the Workers below with the keys are Worker identities and the values are pointers to corresponding Workers.\\
+
+As both Master and Worker are Linear Hashing, they are almost similar in mechanism and operations. When an occupancy rate reaches a certain level, which can be configured, they expand the memory space with a new bucket. They leverage modulo calculation to find a corresponding bucket for an element as a core hashing mechanism, hence, insertion, deletion and lookup are the same between Master and Worker, however, they have some differences. Despite their responsibility and types of stored elements as mentioned above, their buckets functions differently. In Master, the buckets ensure all their keys are unique, do not allow two elements with the same key exist together, on the other way, the buckets in Workers accept duplicated keys. The reason is the proposed indexing does support secondary indexing, thus Workers need to handle with duplicated keys, meanwhile, the Workers themselves are unique so there is no demand to store duplicated keys in the Master.
+
+\subsection{Key Partitions}
+\label{subsec:key-partition}
+The primarily supported key data type is Integer in form of binary sequence of bits, which can be 32 or 64 bit based on the configuration. We divided the bit sequence into two parts with corresponding b and c length  where b < c as in figure \ref{fig:rangeLH} . The c-length part is the entire of the key, which is stored in a Worker. The b-length part can represent a range of $2^{ c - b }$ number of keys. For example, supposing that we have a key is 1011 with the length is 4 bits, b length is 2 and a length is 1. Thus, b-length part is 10, which can represent the range of all the 4-bit keys with the first two bits are 10 including four keys: 1000, 1001, 1010 and 1011, meanwhile, $2^{ c - b } = 2^{ 4 - 2 } = 4$.\\
+
+The b-length parts of keys are used as identities of Workers, therefore, all keys in range of $2^{ c - b }$ of an b-length identity are stored in a corresponding Worker. To be specific, continue with the previous example, all four keys (1000, 1001, 1010 and 1011) are stored in the Worker with the identity is 10.
+
+\subsection{Worker Order - BloomRF}
+To support range query type, the elements need storing in an ascending or descending order based on keys, as a result, there is extra overhead introduced to insert and delete operations due to an arrangement mechanism added. Therefore, the performance degrades seriously with large datasets and high frequency of updating operations. To mitigate the problem, the proposed indexing does not arrange elements based on keys themselves, but on the Workers. As each Worker only stores keys in a specific range which can be represented by its identity as explained in subsection \ref{subsec:key-partition}, the order of Workers can maintain the approximate order of keys, although there is no order of keys inside the Worker. To manage the order between Workers, we utilize the idea of the linked list data structure. Each Worker has a pointer to link to its adjacent Worker to construct an ascending or descending chain.\\
+
+At this point, there is a new challenge arises, when inserting an element requiring to initiate a new Worker (first element in the Worker range), there is a demand to discover its two existed adjacent Workers to establish links. It is worth nothing that the Workers are stored in random data segments in memory system, the only things maintain their order are linking pointers between them. To locate a specific Worker, we need to know its identity which can be used to lookup in the Master to get the corresponding pointer of it. Accordingly, there is a demand to manage Worker identities to support fast lookup adjacent Workers with a lightweight data structure as memory-efficient is one of the main target in the work.\\
+
+To resolve the challenge, we leverage the power of Bloom Range Filter (BloomRF) which is a special lightweight Bloom Filter that can support range membership testing. The BloomRF can represent the dyadic interval tree which is used to solve the problem.
+
+\begin{figure}[H]
+    \centering 
+    \includegraphics[width=1\textwidth]{rangeLH/images/dyadic_interval_tree.png} 
+    
+    \caption{The dyadic interval tree}
+    \label{fig:dyadic_tree}
+\end{figure}
+
+All the existed Worker identities are stored in the BloomRF to automatically build the dyadic interval tree where the leaf nodes are the identities and the internal nodes are the ranges contain those identities. There is an order between children of an internal node, the right one is the larger adjacent range (or identity) of the left one, thus the order of identities are constructed. To discover existed adjacent Workers, we proposed a specific algorithm, which is detailed discussed in subsection \ref{subsect:Wdiscovery} to traverse on the dyadic interval tree.
