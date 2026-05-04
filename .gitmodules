@@ -1,0 +1,9 @@
+[submodule "BloomFilterDriver"]
+	path = BloomFilterDriver
+	url = git@github.com:hongphucle1010/BloomFilterDriver.git
+[submodule "BloomFilterProcess"]
+	path = BloomFilterProcess
+	url = git@github.com:hongphucle1010/BloomFilterProcess.git
+[submodule "BloomFilterApplication"]
+	path = BloomFilterApplication
+	url = git@github.com:hongphucle1010/BloomFilterApplication.git
