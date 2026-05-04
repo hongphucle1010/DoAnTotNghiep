@@ -10,16 +10,25 @@ import {
 describe("Bloom library system tests (Driver + Process)", () => {
   let driver: BloomFilterDriver;
   let stopProcess: () => Promise<void>;
+  const createDriver = (baseUrl: string): BloomFilterDriver =>
+    new BloomFilterDriver({
+      baseUrl,
+      timeoutMs: 1000,
+    });
 
-  beforeAll(async () => {
-    ensureBloomIpcBuilt();
+  const restartProcess = async (): Promise<void> => {
+    if (stopProcess) {
+      await stopProcess();
+    }
 
     const processHandle = await startBloomIpc();
     stopProcess = processHandle.stop;
-    driver = new BloomFilterDriver({
-      baseUrl: processHandle.baseUrl,
-      timeoutMs: 300,
-    });
+    driver = createDriver(processHandle.baseUrl);
+  };
+
+  beforeAll(async () => {
+    ensureBloomIpcBuilt();
+    await restartProcess();
   });
 
   afterAll(async () => {
@@ -69,6 +78,80 @@ describe("Bloom library system tests (Driver + Process)", () => {
       to: `${keyPrefix}-c`,
     });
     expect(rangeResult).toEqual(expect.arrayContaining([101, 202, 303]));
+  });
+
+  it("supports special characters via driver URL encoding and process decoding", async () => {
+    const bfName = createNamespace("special-chars");
+    const value = "item with space & plus+slash/equals=ok";
+    const key = "key with space & plus+slash/equals=ok";
+    const ptr = 909;
+
+    await driver.add({ bfName, data: value });
+    await expect(driver.mightContain({ bfName, data: value })).resolves.toBe(
+      true,
+    );
+
+    await driver.addRange({ bfName, key, ptr });
+    const pointResult = await driver.pointQuery({ bfName, key });
+    expect(pointResult).toContain(ptr);
+  });
+
+  it("remains available and accepts bloom operations after process restart", async () => {
+    const bfName = createNamespace("restart-availability");
+    const beforeRestartData = `before-${Date.now()}`;
+    const afterRestartData = `after-${Date.now()}`;
+
+    await driver.add({ bfName, data: beforeRestartData });
+    await expect(
+      driver.mightContain({ bfName, data: beforeRestartData }),
+    ).resolves.toBe(true);
+
+    await restartProcess();
+
+    await expect(
+      driver.mightContain({ bfName, data: afterRestartData }),
+    ).resolves.toBe(false);
+    await expect(
+      driver.add({ bfName, data: afterRestartData }),
+    ).resolves.toBeUndefined();
+    await expect(
+      driver.mightContain({ bfName, data: afterRestartData }),
+    ).resolves.toBe(true);
+  });
+
+  it("clears range index after process restart (current prototype behavior)", async () => {
+    const bfName = createNamespace("range-restart");
+    const key = `key-${Date.now()}`;
+    const ptr = 777;
+
+    await driver.addRange({ bfName, key, ptr });
+    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(ptr);
+
+    await restartProcess();
+
+    await expect(driver.pointQuery({ bfName, key })).resolves.toEqual([]);
+  });
+
+  it("handles multiple independent operations in quick succession", async () => {
+    const bfName = createNamespace("quick-ops");
+    const entries = Array.from({ length: 5 }, (_, index) => ({
+      key: `k-${Date.now()}-${index}`,
+      ptr: 1000 + index,
+    }));
+
+    await Promise.all(
+      entries.map((entry) =>
+        driver.addRange({ bfName, key: entry.key, ptr: entry.ptr }),
+      ),
+    );
+
+    const results = await Promise.all(
+      entries.map((entry) => driver.pointQuery({ bfName, key: entry.key })),
+    );
+
+    results.forEach((result, index) => {
+      expect(result).toContain(entries[index].ptr);
+    });
   });
 
   it("isolates data by bfName namespace", async () => {

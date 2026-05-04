@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPORT_DIR="${SCRIPT_DIR}/Report"
+MAIN_TEX="${REPORT_DIR}/main.tex"
+BUILD_DIR="${REPORT_DIR}/.build"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  ./report-compile [clean] [--no-shell-escape]
+
+Options:
+  clean              Clean build folder before compiling
+  --no-shell-escape  Disable -shell-escape (default is enabled)
+  -h, --help         Show this help message
+EOF
+}
+
+cleanup_source_aux() {
+  # Some TeX include flows still emit *.aux next to source files.
+  # Keep generated files only inside .build.
+  local rel_path=""
+  for aux_file in "${REPORT_DIR}"/**/*.aux; do
+    rel_path="${aux_file#${REPORT_DIR}/}"
+    if [[ "${rel_path}" != .build/* ]]; then
+      rm -f "${aux_file}"
+    fi
+  done
+}
+
+cleanup_source_synctex() {
+  # Keep SyncTeX files in .build only.
+  local rel_path=""
+  for synctex_file in "${REPORT_DIR}"/**/*.synctex.gz; do
+    rel_path="${synctex_file#${REPORT_DIR}/}"
+    if [[ "${rel_path}" != .build/* ]]; then
+      rm -f "${synctex_file}"
+    fi
+  done
+}
+
+if ! command -v latexmk >/dev/null 2>&1; then
+  echo "Error: latexmk not found. Install TeX Live tools first." >&2
+  exit 1
+fi
+
+if [[ ! -f "${MAIN_TEX}" ]]; then
+  echo "Error: Cannot find ${MAIN_TEX}" >&2
+  exit 1
+fi
+
+CLEAN_FIRST=false
+SHELL_ESCAPE="-shell-escape"
+
+for arg in "$@"; do
+  case "${arg}" in
+    clean)
+      CLEAN_FIRST=true
+      ;;
+    --no-shell-escape)
+      SHELL_ESCAPE=""
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: ${arg}" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+cd "${REPORT_DIR}"
+
+if [[ "${CLEAN_FIRST}" == "true" ]]; then
+  echo "Cleaning previous build artifacts in ${BUILD_DIR}..."
+  rm -rf "${BUILD_DIR}"
+fi
+
+mkdir -p "${BUILD_DIR}"
+
+# Pre-create mirrored subdirectories in build dir for \include{...} aux files.
+shopt -s globstar nullglob
+for tex_file in "${REPORT_DIR}"/**/*.tex; do
+  rel_path="${tex_file#${REPORT_DIR}/}"
+  rel_dir="$(dirname "${rel_path}")"
+  if [[ "${rel_dir}" != "." ]]; then
+    mkdir -p "${BUILD_DIR}/${rel_dir}"
+  fi
+done
+
+echo "Compiling ${MAIN_TEX}..."
+if [[ -n "${SHELL_ESCAPE}" ]]; then
+  latexmk -pdf "${SHELL_ESCAPE}" -interaction=nonstopmode -auxdir="${BUILD_DIR}" -outdir="${BUILD_DIR}" main.tex
+else
+  latexmk -pdf -interaction=nonstopmode -auxdir="${BUILD_DIR}" -outdir="${BUILD_DIR}" main.tex
+fi
+
+cleanup_source_aux
+cleanup_source_synctex
+
+echo "Done. Output PDF: ${BUILD_DIR}/main.pdf"

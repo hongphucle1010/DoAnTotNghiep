@@ -1,2 +1,85 @@
 \section{Comparative Evaluation}
-In this section, we will run a benchmark to evaluate 
+In this section, we will run a benchmark to evaluate the novel RangeLH indexing performance and compare it with the industry-standard B+Tree indexing. The evaluation will focus on fundamental database operations, which are insertion, deletion, point query, and range query. Besides, the size of the dataset ranges from $10^3$ to $10^6$ elements. The benchmark was conducted in a system with a 16-core CPU (2.50 GHz) and 16 GB RAM.
+
+\subsection{Insertion evaluation}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Scale ($N$)} & \textbf{B+Tree CPU Time (ns)} & \textbf{RangeLH CPU Time (ns)} \\ \midrule
+1,000                & 307,442                       & 6,096,999                      \\
+10,000               & 5,721,038                     & 48,288,361                     \\
+100,000              & 187,868,543                   & 397,621,864                    \\
+1,000,000            & 2,634,766,942                 & 5,410,728,042                  \\ \bottomrule
+\end{tabular}
+\caption{Insertion Performance Comparison: B+Tree vs. RangeLH}
+\label{tab:insertion_performance}
+\end{table}
+
+Based on the benchmark results, the B+ tree indexing outperforms RangeLH indexing in the insertion category. In the scale of 1,000 elements, the B+ tree only takes about 0.3 ms in CPU time, while the RangeLH needs 6.09ms to finish, so the B+ tree is 20.3x faster. However, when the dataset expands to 1,000,000 elements, the gap narrows; at that time, the B+ tree is faster than RangeLH by about 2.05 times.\\
+
+The insertion latency in RangeLH mainly comes from the Worker Discovery algorithm in the BloomRF to find the correct adjacent workers to create a link with the new worker. Besides, the expanding algorithm in Linear Hashing also contributes to the latency when the number of elements increases. However, the gap reduces when the dataset size increases, so the RangeLH is more stable in scaling.
+
+\subsection{Deletion evaluation}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Scale ($N$)} & \textbf{B+Tree CPU Time (ns)} & \textbf{RangeLH CPU Time (ns)} \\ \midrule
+1,000                & 231,731                       & 70,506                         \\
+10,000               & 4,359,617                     & 1,334,591                      \\
+100,000              & 108,872,978                   & 21,660,952                     \\
+1,000,000            & 2,532,718,623                 & 475,450,132                    \\ \bottomrule
+\end{tabular}
+\caption{Deletion Performance Comparison: B+Tree vs. RangeLH}
+\label{tab:deletion_performance}
+\end{table}
+
+In the benchmark result, we can see that the RangeLH outperforms the B+ tree indexing in terms of deletion in all sizes of the dataset. In the scale of 1,000 elements, the RangeLH only needs 0.07 ms compared to 0.23 ms of B+ tree, so it is about 3.3 times faster. The gap is larger when the dataset expands, at 1,000,0000 elements, the RangeLH is 5.3x faster than B+ tree with the corresponding times being 475.45 ms and 2532.72 ms.\\
+
+The reason for the RangeLH performance advantage is that it utilizes Linear Hashing, which is a hash-based structure with O(1) deletion complexity. Besides, when we delete all the elements in a worker, it still remains in the system with an empty flag activated, so it does not need to modify the worker link chain and update the BloomRF.
+
+\subsection{Point search evaluation}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Scale ($N$)} & \textbf{B+Tree CPU Time (ns)} & \textbf{RangeLH CPU Time (ns)} \\ \midrule
+1,000                & 114,538                       & 6,035                          \\
+10,000               & 2,675,376                     & 209,301                        \\
+100,000              & 88,188,913                    & 3,860,097                      \\
+1,000,000            & 2,146,508,020                 & 80,723,099                     \\ \bottomrule
+\end{tabular}
+\caption{Point Search Performance Comparison: B+Tree vs. RangeLH}
+\label{tab:point_search_performance}
+\end{table}
+
+Based on the benchmark outcomes, the RangLH has better performance in point search than the B+ tree. In the scale of 1,000 elements, the RangeLH takes about 0.006 ms to finish, while the B+ tree needs approximately 0.11 ms, so the RangeLH is 19 times faster. There is still a large gap between the two indexings when the dataset scales up. At the 1,000,000 elements, the B+ tree requires 2146.51 ms compared to 80.72 ms in the RangLH.\\
+
+The reason for this good performance of RangeLH is the same as the deletion case. It utilizes the hash-based structure to achieve the O(1) operation complexity, while the B+ tree must traverse along the tree to find the correct element.
+
+\subsection{Range query evaluation}
+
+\begin{table}[htbp]
+\centering
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Scale ($N$)} & \textbf{B+Tree CPU Time (ns)} & \textbf{RangeLH CPU Time (ns)} \\ \midrule
+1,000                & 1,454,981                     & 83,607,623                     \\
+10,000               & 3,832,602                     & 49,224,429                     \\
+100,000              & 25,435,942                    & 43,330,330                     \\
+1,000,000            & 296,211,789                   & 58,041,511                     \\ \bottomrule
+\end{tabular}
+\caption{Range Query Performance Comparison: B+Tree vs. RangeLH}
+\label{tab:range_query_performance}
+\end{table}
+
+In the benchmark results, we can see that the B+ tree has better range query in a small dataset, but the RangeLH outperforms in a larger scale. At a size of 1,000 elements, the B+ tree only needs about 1.45 ms to complete, while the RangeLH requires about 83.61 ms. However, in 1,000,000 elements, the RangeLH finishes in 58.04 ms compared to 296.21 ms for the B+ tree, so it is faster by around 5.1 times. Besides, the range query time in RangeLH slightly changes with different dataset sizes.\\
+
+The reason for the time consistency in the range query is that the height of the dyadic interval tree in BloomRF is fixed regardless of the number of elements. The height only depends on the length of the key and the initial configurations. Range query operation mainly heavily depends on the Worker Discovery algorithm of the BloomRF to find the first desired worker. As the height of the dyadic interval tree is unchanged, the Worker Discovery algorithm only needs a certain time to traverse the tree.
+
+\subsection{Evaluation Summary}
+Through the benchmark, there are trade-offs between write-time and read-time efficiency in the RangeLH compared to the  B+ tree. The result shows that the B+ tree is a strong candidate for write-heavy workloads with small datasets, while the RangeLH is better in read-intensive scenarios with large datasets.

@@ -9,3 +9,7 @@ BloomFilterDriver: Library để application gọi tới process. Application s�
 
 3 thư mục này đều liên quan nhau, nhưng cách triển khai thì không bao giờ để chung như vậy (khác biệt giữa dev time và deploy time).
 Vậy nên không bao giờ ràng buộc 3 thư mục này với nhau.
+
+\*\* Update 4/5/2026:
+Thư mục BloomFilterLibraryTest được tạo ra để test thử BloomFilterDriver và BloomFilterProcess.
+Thư mục Report được tạo ra để viết report về project, bằng LaTeX.

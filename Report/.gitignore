@@ -1,0 +1,16 @@
+/.build/
+
+# Optional safety net in case someone compiles without report-compile
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
