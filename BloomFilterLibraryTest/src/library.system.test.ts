@@ -41,6 +41,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfName = createNamespace("library-bloom");
     const value = `value-${Date.now()}`;
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await expect(driver.mightContain({ bfName, data: value })).resolves.toBe(
       false,
     );
@@ -62,6 +63,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfName = createNamespace("library-range");
     const keyPrefix = `k-${Date.now()}`;
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await driver.addRange({ bfName, key: `${keyPrefix}-a`, ptr: 101 });
     await driver.addRange({ bfName, key: `${keyPrefix}-b`, ptr: 202 });
     await driver.addRange({ bfName, key: `${keyPrefix}-c`, ptr: 303 });
@@ -80,12 +82,37 @@ describe("Bloom library system tests (Driver + Process)", () => {
     expect(rangeResult).toEqual(expect.arrayContaining([101, 202, 303]));
   });
 
+  it("supports bench bulk sequential key load API", async () => {
+    const bfName = createNamespace("bench-sequential-load");
+    await driver.configureBloom({ bfName, expectedValues: 500 });
+
+    await expect(
+      driver.benchLoadSequentialKeys({
+        bfName,
+        from: 1,
+        to: 50,
+        keyWidth: 10,
+      }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      driver.mightContain({ bfName, data: "k-0000000001" }),
+    ).resolves.toBe(true);
+    await expect(
+      driver.mightContain({ bfName, data: "k-0000000050" }),
+    ).resolves.toBe(true);
+    await expect(
+      driver.mightContain({ bfName, data: "k-0000000051" }),
+    ).resolves.toBe(false);
+  });
+
   it("supports special characters via driver URL encoding and process decoding", async () => {
     const bfName = createNamespace("special-chars");
     const value = "item with space & plus+slash/equals=ok";
     const key = "key with space & plus+slash/equals=ok";
     const ptr = 909;
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await driver.add({ bfName, data: value });
     await expect(driver.mightContain({ bfName, data: value })).resolves.toBe(
       true,
@@ -101,6 +128,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const beforeRestartData = `before-${Date.now()}`;
     const afterRestartData = `after-${Date.now()}`;
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await driver.add({ bfName, data: beforeRestartData });
     await expect(
       driver.mightContain({ bfName, data: beforeRestartData }),
@@ -119,11 +147,12 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toBe(true);
   });
 
-  it("clears range index after process restart (current prototype behavior)", async () => {
+  it("clears in-memory range index state after process restart", async () => {
     const bfName = createNamespace("range-restart");
     const key = `key-${Date.now()}`;
     const ptr = 777;
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await driver.addRange({ bfName, key, ptr });
     await expect(driver.pointQuery({ bfName, key })).resolves.toContain(ptr);
 
@@ -139,6 +168,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
       ptr: 1000 + index,
     }));
 
+    await driver.configureBloom({ bfName, expectedValues: 5000 });
     await Promise.all(
       entries.map((entry) =>
         driver.addRange({ bfName, key: entry.key, ptr: entry.ptr }),
@@ -159,6 +189,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfA = createNamespace("namespace-a");
     const bfB = createNamespace("namespace-b");
 
+    await driver.configureBloom({ bfName: bfA, expectedValues: 5000 });
+    await driver.configureBloom({ bfName: bfB, expectedValues: 5000 });
     await driver.addRange({ bfName: bfA, key, ptr: 11 });
     await driver.addRange({ bfName: bfB, key, ptr: 22 });
 
@@ -185,6 +217,132 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).rejects.toMatchObject({
       name: "BloomDriverError",
     });
+  });
+
+  it("supports expectedValues configuration before first bloom context use", async () => {
+    const bfName = createNamespace("configured-expected-values");
+
+    await expect(
+      driver.configureBloom({ bfName, expectedValues: 2000 }),
+    ).resolves.toBeUndefined();
+    await expect(
+      driver.configureBloom({ bfName, expectedValues: 2000 }),
+    ).resolves.toBeUndefined();
+    await expect(
+      driver.add({ bfName, data: "seed-value" }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("accepts boundary expectedValues = 1 and still works", async () => {
+    const bfName = createNamespace("boundary-n-1");
+    const value = "only-one-expected";
+
+    await expect(
+      driver.configureBloom({ bfName, expectedValues: 1 }),
+    ).resolves.toBeUndefined();
+    await expect(driver.add({ bfName, data: value })).resolves.toBeUndefined();
+    await expect(driver.mightContain({ bfName, data: value })).resolves.toBe(
+      true,
+    );
+  });
+
+  it("rejects invalid expectedValues boundaries (0 and negative)", async () => {
+    const bfNameA = createNamespace("invalid-n-zero");
+    const bfNameB = createNamespace("invalid-n-negative");
+
+    await expect(
+      driver.configureBloom({ bfName: bfNameA, expectedValues: 0 }),
+    ).rejects.toMatchObject({
+      name: "BloomDriverError",
+    });
+
+    await expect(
+      driver.configureBloom({ bfName: bfNameB, expectedValues: -1 }),
+    ).rejects.toMatchObject({
+      name: "BloomDriverError",
+    });
+  });
+
+  it("supports large non-default expectedValues (n ~= 1,000,000)", async () => {
+    const bfName = createNamespace("non-default-n");
+    const expectedValues = 1_000_000;
+
+    await expect(
+      driver.configureBloom({ bfName, expectedValues }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      driver.add({ bfName, data: "first-large-namespace-value" }),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      driver.mightContain({ bfName, data: "first-large-namespace-value" }),
+    ).resolves.toBe(true);
+
+    await expect(
+      driver.mightContain({ bfName, data: "definitely-missing-value" }),
+    ).resolves.toEqual(expect.any(Boolean));
+  });
+
+  it("supports optional falsePositiveProbability configuration", async () => {
+    const bfName = createNamespace("config-with-probability");
+
+    await expect(
+      driver.configureBloom({
+        bfName,
+        expectedValues: 5000,
+        falsePositiveProbability: 0.005,
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      driver.add({ bfName, data: "configured-probability-value" }),
+    ).resolves.toBeUndefined();
+    await expect(
+      driver.mightContain({ bfName, data: "configured-probability-value" }),
+    ).resolves.toBe(true);
+  });
+
+  it("rejects changing expectedValues after bloom context is created", async () => {
+    const bfName = createNamespace("immutable-config-after-create");
+
+    await driver.configureBloom({ bfName, expectedValues: 1500 });
+    await driver.add({ bfName, data: "create-context" });
+
+    await expect(
+      driver.configureBloom({ bfName, expectedValues: 2500 }),
+    ).rejects.toMatchObject({
+      name: "BloomDriverError",
+    });
+  });
+
+  it("returns empty results for point/range queries outside indexed key space", async () => {
+    const bfName = createNamespace("outside-key-space");
+
+    await driver.configureBloom({ bfName, expectedValues: 50 });
+    await driver.addRange({ bfName, key: "100", ptr: 1 });
+    await driver.addRange({ bfName, key: "200", ptr: 2 });
+
+    await expect(driver.pointQuery({ bfName, key: "999" })).resolves.toEqual(
+      [],
+    );
+    await expect(
+      driver.rangeQuery({ bfName, from: "800", to: "900" }),
+    ).resolves.toEqual([]);
+  });
+
+  it("handles remove of non-existing items without breaking existing data", async () => {
+    const bfName = createNamespace("remove-non-existing");
+    const existingKey = "k-existing";
+    const existingPtr = 42;
+
+    await driver.configureBloom({ bfName, expectedValues: 100 });
+    await driver.addRange({ bfName, key: existingKey, ptr: existingPtr });
+    await expect(
+      driver.removeRange({ bfName, key: "k-missing", ptr: 999 }),
+    ).resolves.toBeUndefined();
+
+    const point = await driver.pointQuery({ bfName, key: existingKey });
+    expect(point).toContain(existingPtr);
   });
 
   it("returns BloomDriverError on unreachable process", async () => {

@@ -1,0 +1,13 @@
+.git
+.gitignore
+.cursor
+
+**/node_modules
+**/dist
+**/build
+**/.cache
+**/coverage
+
+Report
+report-compile
+BloomFilterLibraryTest

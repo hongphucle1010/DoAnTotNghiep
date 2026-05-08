@@ -105,6 +105,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
 
     const driver = new BloomFilterDriver({ baseUrl });
+    await driver.configureBloom({ bfName: "orders", expectedValues: 4096 });
     await driver.add({ bfName: "orders", data: "A001" });
     const contains = await driver.mightContain({
       bfName: "orders",
@@ -126,40 +127,39 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
 
     expect(requests[0]).toMatchObject({
       method: "POST",
-      url: "/bloom/add",
+      url: "/bloom/config",
     });
     expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      expectedValues: 4096,
+    });
+
+    expect(requests[1]).toMatchObject({
+      method: "POST",
+      url: "/bloom/add",
+    });
+    expect(JSON.parse(requests[1].body)).toEqual({
       bfName: "orders",
       data: "A001",
     });
 
-    expect(requests[1]).toMatchObject({
+    expect(requests[2]).toMatchObject({
       method: "GET",
       url: "/bloom/might-contain?bfName=orders&data=A001",
     });
 
-    expect(requests[2]).toMatchObject({
+    expect(requests[3]).toMatchObject({
       method: "POST",
       url: "/bloom/remove",
     });
-    expect(JSON.parse(requests[2].body)).toEqual({
+    expect(JSON.parse(requests[3].body)).toEqual({
       bfName: "orders",
       data: "A001",
     });
 
-    expect(requests[3]).toMatchObject({
-      method: "POST",
-      url: "/rangelh/add",
-    });
-    expect(JSON.parse(requests[3].body)).toEqual({
-      bfName: "orders",
-      key: "10",
-      ptr: 42,
-    });
-
     expect(requests[4]).toMatchObject({
       method: "POST",
-      url: "/rangelh/remove",
+      url: "/rangelh/add",
     });
     expect(JSON.parse(requests[4].body)).toEqual({
       bfName: "orders",
@@ -168,11 +168,21 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
 
     expect(requests[5]).toMatchObject({
+      method: "POST",
+      url: "/rangelh/remove",
+    });
+    expect(JSON.parse(requests[5].body)).toEqual({
+      bfName: "orders",
+      key: "10",
+      ptr: 42,
+    });
+
+    expect(requests[6]).toMatchObject({
       method: "GET",
       url: "/rangelh/point-query?bfName=orders&key=10",
     });
 
-    expect(requests[6]).toMatchObject({
+    expect(requests[7]).toMatchObject({
       method: "GET",
       url: "/rangelh/range-query?bfName=orders&from=01&to=10",
     });
@@ -210,6 +220,131 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       driver.mightContain({ bfName: "orders", data: "A001" }),
     ).rejects.toMatchObject({
       name: "BloomDriverError",
+    });
+  });
+
+  it("sends optional falsePositiveProbability in configure payload", async () => {
+    await startServer(() => ({ body: "" }));
+
+    const driver = new BloomFilterDriver({ baseUrl });
+    await driver.configureBloom({
+      bfName: "orders",
+      expectedValues: 5000,
+      falsePositiveProbability: 0.005,
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      method: "POST",
+      url: "/bloom/config",
+    });
+    expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      expectedValues: 5000,
+      falsePositiveProbability: 0.005,
+    });
+  });
+
+  it("validates payloads at driver boundary and avoids HTTP calls", async () => {
+    await startServer(() => ({ body: "" }));
+
+    const driver = new BloomFilterDriver({ baseUrl });
+
+    await expect(
+      driver.configureBloom({ bfName: "orders", expectedValues: 0 }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+    await expect(
+      driver.configureBloom({
+        bfName: "orders",
+        expectedValues: 100,
+        falsePositiveProbability: 1,
+      }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+    await expect(
+      driver.addRange({ bfName: "orders", key: "k-1", ptr: 1.5 }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+    await expect(
+      driver.mightContain({ bfName: "   ", data: "A001" }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+
+    expect(requests).toHaveLength(0);
+  });
+
+  it("encodes special characters in query params for GET endpoints", async () => {
+    await startServer((req) => {
+      if (req.url?.startsWith("/bloom/might-contain")) {
+        return { body: "false" };
+      }
+      if (req.url?.startsWith("/rangelh/range-query")) {
+        return { body: "11,12" };
+      }
+      return { body: "" };
+    });
+
+    const driver = new BloomFilterDriver({ baseUrl });
+    const bfName = "orders/special";
+    const data = "x y+z/1=?";
+    const from = "a b";
+    const to = "z+/=?";
+
+    await driver.mightContain({ bfName, data });
+    const result = await driver.rangeQuery({ bfName, from, to });
+
+    expect(result).toEqual([11, 12]);
+    expect(requests[0]).toMatchObject({
+      method: "GET",
+      url: "/bloom/might-contain?bfName=orders%2Fspecial&data=x+y%2Bz%2F1%3D%3F",
+    });
+    expect(requests[1]).toMatchObject({
+      method: "GET",
+      url: "/rangelh/range-query?bfName=orders%2Fspecial&from=a+b&to=z%2B%2F%3D%3F",
+    });
+  });
+
+  it("throws BloomDriverError when pointer list response cannot be parsed", async () => {
+    await startServer((req) => {
+      if (req.url?.startsWith("/rangelh/point-query")) {
+        return { body: "1,abc,3" };
+      }
+      return { body: "" };
+    });
+
+    const driver = new BloomFilterDriver({ baseUrl });
+
+    await expect(
+      driver.pointQuery({ bfName: "orders", key: "k-1" }),
+    ).rejects.toMatchObject({
+      name: "BloomDriverError",
+      message: expect.stringContaining('Unable to parse pointer value "abc"'),
+    });
+  });
+
+  it("sends bench sequential load payload to process endpoint", async () => {
+    await startServer((req) => {
+      if (req.url?.startsWith("/bloom/bench/load-sequential-keys")) {
+        return { body: "OK inserted=100\n" };
+      }
+      return { body: "" };
+    });
+
+    const driver = new BloomFilterDriver({ baseUrl });
+    await driver.benchLoadSequentialKeys({
+      bfName: "orders",
+      from: 1,
+      to: 100,
+      keyWidth: 10,
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      method: "POST",
+      url: "/bloom/bench/load-sequential-keys",
+    });
+    expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      from: 1,
+      to: 100,
+      keyWidth: 10,
     });
   });
 });

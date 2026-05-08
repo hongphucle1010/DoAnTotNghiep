@@ -13,3 +13,8 @@ Vậy nên không bao giờ ràng buộc 3 thư mục này với nhau.
 \*\* Update 4/5/2026:
 Thư mục BloomFilterLibraryTest được tạo ra để test thử BloomFilterDriver và BloomFilterProcess.
 Thư mục Report được tạo ra để viết report về project, bằng LaTeX.
+
+\*\* Update 8/5/2026:
+Thư mục resource gồm các tài liệu liên quan đến dự án. Riêng file Thesis_Win.pdf không liên quan đến đồ án, nhưng rất quan trọng, vì đó là bài đồ án mẫu, cần dựa theo để viết văn phong đồ án cho hợp lý.
+Thư mục report gồm các file LaTeX để viết report về project.
+Script compile report là report-compile.
