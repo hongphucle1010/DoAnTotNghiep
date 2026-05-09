@@ -1,7 +1,7 @@
 \section{Operations}
 In the section, we present the detailed mechanisms of all primary operations including insertion, deletion and queries, together with an internal helper algorithm to discover adjacent Workers.
 \subsection{Insert Operation}
-\begin{algorithm}[ht]
+\begin{algorithm}[H]
 \caption{Insert(key, value)}
 \label{alg:rangeLH-insert}
 \KwIn{key, value}
@@ -47,7 +47,7 @@ $worker\text{.insert}(key, value);$
 The inserting algorithm \ref{alg:rangeLH-insert} receives a key - value pair as inputs, then returns False if there is an existed same key - value pair, otherwise, add a new element and return True. Firstly, the b - length key (Worker identity format) is extracted from the original input key to lookup the corresponding Worker in the Master. If the Worker has not existed yet, we move into the Worker initiation, otherwise, skip this process. In the Worker initiation, a new Worker is created and its existed left adjacent Worker is discovered by a helper algorithm, which is discussed later in subsection \ref{subsect:Wdiscovery}, on BloomRF dyadic interval tree. Thereafter, the right adjacent Worker is located by the pointer of the left adjacent Worker, and then new links established by pointing the left Worker to the new Worker, and connect the new Worker to the right Worker. The new Worker is then registered into the Master and the BloomRF to finish the Worker initiation process. The Worker check the existence of the key - value pair, if there has been already the same pair, return False, otherwise, add the pair and return True.
 
 \subsection{Delete Operation}
-\begin{algorithm}[ht]
+\begin{algorithm}[H]
 \caption{Delete(key, value=None)}
 \label{alg:rangeLH-delete}
 \KwIn{key, value(Optional)}
@@ -75,7 +75,7 @@ As the proposed work supports secondary Indexing, there might be items which hav
 \subsection{Query Operation}
 The Range Linear Hashing Indexing supports both point query and range query. The point query requests records based on an exact match of an attribute, for example, we want to find students with exactly age equal to 21. On the other hand, the range query gets all records having an attribute fallen into a determined interval, for example, fetching all products having price between 5\$ and 10\$.
 
-\begin{algorithm}[ht]
+\begin{algorithm}[H]
 \caption{Point\_Query(key)}
 \label{alg:rangeLH-pointQuery}
 \KwIn{key}
@@ -99,7 +99,7 @@ $worker \leftarrow Master\text{.lookup}(b\_key)$;
 
 The point query algorithm \ref{alg:rangeLH-pointQuery} receives a key as an input and the return a Null ($\varnothing$) if there is no data valid, else a list of record pointers. Firstly, the b - length key is extracted to find the corresponding Worker in Master, if the Worker does not exist, return Null. In the next step, it checks the existence of the key in the Worker, if there is no data, return Null as well. Finally, all the pointers are fetching from the Worker with the corresponding key to return as a result.
 
-\begin{algorithm}[ht]
+\begin{algorithm}[H]
 \caption{Range\_Query(start\_key, end\_key)}
 \label{alg:rangeLH-rangeQuery}
 \KwIn{start\_key, end\_key}
@@ -173,7 +173,7 @@ The main idea is to traverse on the dyadic interval tree represented by the Bloo
 
 For example, as in figure \ref{fig:traverse_dyadic_tree}, assuming that we have two existed Workers whose identities are 001 and 110 (green ones) and the new Worker (001 - yellow one) who has not been added yet, needs finding its neighbors. It should be noted that the blurred lines mark parts that do not exist and vice versa. At first, the algorithm does DFS following the path from the root to the node \mbox{"0 1 1"}, it sequently checks the existence of node \mbox{"\_ \_ \_"}, node \mbox{"0 \_ \_"} and node \mbox{"0 1 \_"}. As the interval node \mbox{"0 1 \_"} does not exist, it backtracks to node \mbox{"0 \_ \_"} and explores the nearest branch which goes to the leaf node "0 0 1". After recognizing the existence of node \mbox{"0 0 1"} through the Master, it returns a pointer to the node and finishes successfully.
 
-\begin{algorithm}[ht]
+\begin{algorithm}[H]
 \caption{Get\_Left\_Adjacent\_Worker(b\_key)}
 \label{alg:rangeLH-workerDiscovery}
 \KwIn{b\_key}

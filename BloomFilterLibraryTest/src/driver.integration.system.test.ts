@@ -105,7 +105,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
 
     const driver = new BloomFilterDriver({ baseUrl });
-    await driver.configureBloom({ bfName: "orders", expectedValues: 4096 });
+    await driver.createBloom({ bfName: "orders", expectedValues: 4096 });
     await driver.add({ bfName: "orders", data: "A001" });
     const contains = await driver.mightContain({
       bfName: "orders",
@@ -127,11 +127,12 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
 
     expect(requests[0]).toMatchObject({
       method: "POST",
-      url: "/bloom/config",
+      url: "/bloom/create",
     });
     expect(JSON.parse(requests[0].body)).toEqual({
       bfName: "orders",
       expectedValues: 4096,
+      bloomType: "standard",
     });
 
     expect(requests[1]).toMatchObject({
@@ -223,11 +224,11 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("sends optional falsePositiveProbability in configure payload", async () => {
+  it("sends optional falsePositiveProbability in create payload", async () => {
     await startServer(() => ({ body: "" }));
 
     const driver = new BloomFilterDriver({ baseUrl });
-    await driver.configureBloom({
+    await driver.createBloom({
       bfName: "orders",
       expectedValues: 5000,
       falsePositiveProbability: 0.005,
@@ -236,12 +237,33 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({
       method: "POST",
-      url: "/bloom/config",
+      url: "/bloom/create",
     });
     expect(JSON.parse(requests[0].body)).toEqual({
       bfName: "orders",
       expectedValues: 5000,
+      bloomType: "standard",
       falsePositiveProbability: 0.005,
+    });
+  });
+
+  it("sends counting bloom type and counterBits in create payload", async () => {
+    await startServer(() => ({ body: "" }));
+
+    const driver = new BloomFilterDriver({ baseUrl });
+    await driver.createBloom({
+      bfName: "orders",
+      expectedValues: 5000,
+      bloomType: "counting",
+      counterBits: 6,
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      expectedValues: 5000,
+      bloomType: "counting",
+      counterBits: 6,
     });
   });
 
@@ -251,13 +273,29 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     const driver = new BloomFilterDriver({ baseUrl });
 
     await expect(
-      driver.configureBloom({ bfName: "orders", expectedValues: 0 }),
+      driver.createBloom({ bfName: "orders", expectedValues: 0 }),
     ).rejects.toMatchObject({ name: "BloomDriverError" });
     await expect(
-      driver.configureBloom({
+      driver.createBloom({
         bfName: "orders",
         expectedValues: 100,
         falsePositiveProbability: 1,
+      }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+    await expect(
+      driver.createBloom({
+        bfName: "orders",
+        expectedValues: 100,
+        bloomType: "standard",
+        counterBits: 4,
+      }),
+    ).rejects.toMatchObject({ name: "BloomDriverError" });
+    await expect(
+      driver.createBloom({
+        bfName: "orders",
+        expectedValues: 100,
+        bloomType: "counting",
+        counterBits: 0,
       }),
     ).rejects.toMatchObject({ name: "BloomDriverError" });
     await expect(

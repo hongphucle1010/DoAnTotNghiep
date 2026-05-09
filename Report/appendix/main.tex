@@ -3,12 +3,57 @@
 \appendixtitleon
 \appendixtitletocon
 \begin{appendices}
-\chapter{Lorem ipsum}
-\label{apd:A}
-Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+\chapter{Benchmark Configuration Details}
+\label{apd:benchmark-config}
 
-\chapter{Lorem ipsum}
-\label{apd:B}
-Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.
+This appendix summarizes the execution setup used in the evaluation chapter. The purpose is to improve reproducibility and clarify how benchmark profiles are configured in practice.
+
+\section{Execution Entry Point}
+The benchmark workflow is implemented in:
+\begin{center}
+\texttt{BloomFilterLibraryTest/benchmark/db-vs-library.mjs}
+\end{center}
+and executed through:
+\begin{center}
+\texttt{npm run bench:db}
+\end{center}
+
+\section{Compared Execution Modes}
+Two execution modes are evaluated:
+\begin{itemize}
+    \item \textbf{DB-only baseline}: query requests are executed directly against the database.
+    \item \textbf{Library-assisted mode}: requests are first filtered by Bloom/RangeLH metadata through the driver; database access is performed only when required.
+\end{itemize}
+
+\section{Reported Indicators}
+For each benchmark profile, the following indicators are recorded:
+\begin{itemize}
+    \item elapsed time (ms),
+    \item throughput (queries per second),
+    \item database fallback ratio,
+    \item observed false-positive rate for negative workloads.
+\end{itemize}
+
+\chapter{System Test Scope}
+\label{apd:test-scope}
+
+This appendix outlines the integration test scope used to validate implementation correctness before performance interpretation.
+
+\section{Targeted Functional Areas}
+The test package focuses on the following operation groups:
+\begin{itemize}
+    \item membership check behavior and no-false-negative expectation,
+    \item insert and delete consistency between metadata and persistence,
+    \item point-query and range-query flow through the driver,
+    \item process--driver communication stability under repeated requests.
+\end{itemize}
+
+\section{Primary Test Artifact}
+The core end-to-end test scenario is maintained in:
+\begin{center}
+\texttt{BloomFilterLibraryTest/src/driver.integration.system.test.ts}
+\end{center}
+
+These tests provide system-level confidence that benchmark outcomes reflect intended implementation behavior rather than protocol or integration defects.
 
 \end{appendices}

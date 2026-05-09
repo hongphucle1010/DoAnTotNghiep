@@ -1,151 +1,110 @@
 \chapter{Evaluation Strategy}
 
-\textit{This chapter presents an updated evaluation strategy based on the implemented system and measured benchmark results. The goal is to provide quantitative evidence that the proposed acceleration library is meaningful in practice, especially when compared against direct database execution.}
+\textit{This chapter presents the current evaluation strategy and the latest benchmark results of the implemented system. The objective is to quantify both query-level acceleration behavior and inter-process communication overhead.}
 
 \section{Evaluation Objectives}
-The updated evaluation focuses on four objectives:
+The evaluation focuses on four objectives:
 \begin{itemize}
-    \item \textbf{Functional Correctness}: verify that all exposed operations (membership check, insert, delete, point query, and range query) produce valid outputs and preserve the no-false-negative property in Bloom-based pruning.
-    \item \textbf{System-Level Performance}: quantify end-to-end latency and throughput of direct database execution versus library-assisted execution.
-    \item \textbf{Database Load Reduction}: measure how many database lookups are eliminated by Bloom and RangeLH metadata.
-    \item \textbf{Practical Feasibility}: identify workload conditions where the library provides clear benefits and where configuration tuning is required.
+    \item \textbf{Functional Correctness}: verify that Bloom-assisted execution preserves query correctness.
+    \item \textbf{Query Performance}: compare DB-only query throughput and latency against Bloom-assisted query execution.
+    \item \textbf{Database Load Reduction}: quantify how many DB lookups are pruned by Bloom in mixed positive/negative workloads.
+    \item \textbf{IPC Overhead Visibility}: measure request round-trip latency for the process communication path.
 \end{itemize}
 
 \section{Evaluation Methodology}
-The evaluation combines system testing and benchmark measurement.
+The evaluation is organized into two complementary activities: system testing and benchmarking. System testing is used to validate functional correctness of driver--process integration and query behavior. Benchmarking is used to quantify runtime behavior under representative workloads. To keep methodological consistency with actual experimental evidence, benchmark-specific execution modes, workloads, and metrics are presented directly inside each benchmark section.
 
-\subsection{Execution Modes}
-Two execution modes are benchmarked:
+\section{System Testing}
+\subsection{Functional Correctness}
+System tests are used to validate end-to-end correctness before interpreting benchmark outcomes. The evaluated behaviors include:
 \begin{itemize}
-    \item \textbf{DB-only baseline}: application queries are executed directly against the database.
-    \item \textbf{Library-assisted mode}: queries are first evaluated by Bloom/RangeLH through the driver, and the database is only accessed when needed.
+    \item correctness of membership checks and no-false-negative expectation,
+    \item insert/delete consistency with metadata updates,
+    \item correctness of point query and range query integration flow,
+    \item request/response stability between driver and process under repeated operations.
 \end{itemize}
 
-\subsection{Implementation and Environment}
-The benchmark is implemented as an executable script in the project test package (\texttt{BloomFilterLibraryTest/benchmark/db-vs-library.mjs}) and executed via:
-\begin{center}
-\texttt{npm run bench:db}
-\end{center}
-
-The benchmark orchestrates:
-\begin{enumerate}
-    \item Building and starting \texttt{BloomFilterProcess}.
-    \item Loading metadata into Bloom and RangeLH through \texttt{BloomFilterDriver}.
-    \item Executing equivalent query workloads in DB-only and library-assisted paths.
-    \item Reporting elapsed time, throughput, database fallback ratio, and observed false-positive rate.
-\end{enumerate}
-
-The local database for this benchmark is SQLite, used as a deterministic baseline to isolate acceleration behavior.
-
-\subsection{Workloads and Metrics}
-We evaluate two key lookup workloads:
+\section{Benchmark I: Query Benchmark (DB vs Bloom-assisted)}
+This benchmark compares two execution modes:
 \begin{itemize}
-    \item \textbf{Negative lookup workload}: queried keys do not exist.
-    \item \textbf{Positive lookup workload}: queried keys exist.
+    \item \textbf{DB-only baseline}: every query is executed directly against PostgreSQL.
+    \item \textbf{Bloom-assisted mode}: query first calls \texttt{mightContain}; DB is queried only when Bloom returns \texttt{true}.
 \end{itemize}
 
-Reported metrics:
+The workload is mixed with approximately $50\%$ positive queries (keys exist) and $50\%$ negative queries (keys do not exist). Reported metrics include elapsed time, throughput, database query reduction rate, observed Bloom false-positive rate, and end-to-end correctness.
+
+Latest saved result file:
+\texttt{BloomFilterLibraryTest/.cache/bench-results/db-vs-library-latest.json}
+
+Configuration:
 \begin{itemize}
-    \item Total elapsed time (ms)
-    \item Throughput (queries per second)
-    \item Database query reduction rate (\%)
-    \item Observed Bloom false-positive rate (\%)
-    \item End-to-end correctness (returned records)
+    \item Dataset size: $N = 100{,}000$
+    \item Query count: $Q = 10{,}000$
+    \item Simulated DB latency: $40$ ms per DB round-trip
+    \item Simulated Bloom RPC latency: $0$ ms
 \end{itemize}
 
-\section{Benchmark Results}
-
-\subsection{Profile A: Over-capacity Bloom Configuration}
-In the first run, dataset size is larger than the default Bloom capacity in the current process configuration:
-\begin{itemize}
-    \item Dataset size: $N = 5000$
-    \item Query count: $Q = 1000$
-\end{itemize}
-
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
 \begin{tabular}{@{}lrr@{}}
 \toprule
 \textbf{Scenario} & \textbf{Elapsed Time (ms)} & \textbf{Throughput (q/s)} \\ \midrule
-DB-only negative lookup & 67.34 & 14850.42 \\
-Bloom-assisted negative lookup & 20936.32 & 47.76 \\
-DB-only positive lookup & 44.54 & 22450.22 \\
-RangeLH-assisted positive lookup & 20887.56 & 47.88 \\ \bottomrule
+DB-only query workload & 408666.05 & 24.47 \\
+Bloom-assisted query workload & 212074.10 & 47.15 \\ \bottomrule
 \end{tabular}
-\caption{System benchmark -- Profile A ($N=5000$, $Q=1000$)}
-\label{tab:system_benchmark_profile_a}
+\caption{Latest query benchmark result ($N=100{,}000$, $Q=10{,}000$)}
+\label{tab:query_benchmark_latest}
 \end{table}
 
-\textbf{Observed indicators (Profile A):}
+\textbf{Observed indicators:}
 \begin{itemize}
-    \item DB query reduction (negative workload): $13.40\%$
-    \item Observed false-positive rate: $86.60\%$
-    \item Negative-path speedup (DB-only / Bloom-assisted): $0.00\times$ (library slower in this profile)
+    \item Query speedup (DB-only / assisted): $1.93\times$
+    \item DB query reduction: $49.42\%$
+    \item Observed Bloom false-positive rate (negative queries): $1.16\%$
+    \item Correctness check: found $5000/10000$ as expected for mixed workload.
 \end{itemize}
 
-This result confirms that when Bloom is saturated (configuration not aligned with data volume), pruning effectiveness degrades and end-to-end performance can become worse than DB-only execution.
+\section{Benchmark II: IPC/HTTP Latency Benchmark}
+This benchmark measures request round-trip latency of the process communication path. Reported metrics include RTT min/mean/max, percentile RTT (P50/P95/P99), and approximate throughput in requests per second.
 
-\subsection{Profile B: Configuration-aligned Bloom Capacity}
-In the second run, dataset size is aligned with the current default Bloom capacity:
+Latest saved result file:
+\texttt{BloomFilterLibraryTest/.cache/bench-results/http-latency-latest.json}
+
+Configuration:
 \begin{itemize}
-    \item Dataset size: $N = 1000$
-    \item Query count: $Q = 1000$
+    \item Endpoint: \texttt{/bloom/bench/ping}
+    \item Measured requests: $10{,}000$
+    \item Warmup requests: $100$
 \end{itemize}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering
-\begin{tabular}{@{}lrr@{}}
+\begin{tabular}{@{}lr@{}}
 \toprule
-\textbf{Scenario} & \textbf{Elapsed Time (ms)} & \textbf{Throughput (q/s)} \\ \midrule
-DB-only negative lookup & 51.66 & 19356.37 \\
-Bloom-assisted negative lookup & 20889.45 & 47.87 \\
-DB-only positive lookup & 53.59 & 18659.56 \\
-RangeLH-assisted positive lookup & 20917.20 & 47.81 \\ \bottomrule
+\textbf{Metric} & \textbf{Value} \\ \midrule
+Min RTT (ms) & 0.132 \\
+Mean RTT (ms) & 0.396 \\
+P50 RTT (ms) & 0.374 \\
+P95 RTT (ms) & 0.654 \\
+P99 RTT (ms) & 0.872 \\
+Max RTT (ms) & 4.345 \\
+Approx. throughput (req/s) & 2522.81 \\ \bottomrule
 \end{tabular}
-\caption{System benchmark -- Profile B ($N=1000$, $Q=1000$)}
-\label{tab:system_benchmark_profile_b}
+\caption{Latest IPC/HTTP latency benchmark result}
+\label{tab:ipc_latency_latest}
 \end{table}
 
-\textbf{Observed indicators (Profile B):}
-\begin{itemize}
-    \item DB query reduction (negative workload): $99.00\%$
-    \item Observed false-positive rate: $1.00\%$
-    \item Correctness check: negative found $=0$, positive retrieval via RangeLH $=1000/1000$
-\end{itemize}
-
-The profile shows that the pruning feature is highly effective when Bloom configuration is compatible with dataset size.
-
-\subsection{Simulated Heavy-DB Profile}
-To model scan-heavy or remote-database behavior, we add an artificial DB penalty of $50$ ms/query for negative lookup.
-
-\begin{table}[htbp]
-\centering
-\begin{tabular}{@{}lrr@{}}
-\toprule
-\textbf{Scenario} & \textbf{Elapsed Time (ms)} & \textbf{Throughput (q/s)} \\ \midrule
-DB-only negative (+50ms/query) & 50372.61 & 19.85 \\
-Bloom-assisted negative (+50ms/query) & 20942.86 & 47.75 \\ \bottomrule
-\end{tabular}
-\caption{Simulated heavy-DB negative lookup benchmark ($N=1000$, $Q=1000$)}
-\label{tab:system_benchmark_heavy_db}
-\end{table}
-
-\textbf{Observed indicators (simulated heavy DB):}
-\begin{itemize}
-    \item Negative-path speedup: $2.41\times$
-    \item DB query reduction: $99.00\%$
-\end{itemize}
-
-This profile demonstrates the intended value of the architecture: when database access is expensive, Bloom-based pruning can provide substantial system-level acceleration.
+\section{Benchmark III: RangeLH vs B+Tree Comparative Benchmark}
+\input{evaluation-strategy/rangelh-comparative}
 
 \section{Discussion}
-The updated evaluation provides the following insights:
+The latest results provide the following insights:
 \begin{itemize}
-    \item \textbf{Meaningful feature behavior}: Bloom pruning and RangeLH lookup are functionally correct and can significantly reduce database load.
-    \item \textbf{Configuration sensitivity}: practical performance strongly depends on the relation between dataset cardinality and Bloom parameters.
-    \item \textbf{Workload dependency}: the strongest gains appear in negative/read-heavy workloads and in environments where database access is costly.
-    \item \textbf{Architectural validity}: process separation and driver-based integration remain feasible while preserving correctness.
+    \item \textbf{Bloom-assisted pruning is effective}: around half of DB queries are pruned in the mixed workload.
+    \item \textbf{End-to-end speedup depends on DB cost}: with simulated DB latency, assisted mode reaches nearly $2\times$ speedup.
+    \item \textbf{IPC overhead is measurable and low in local setup}: mean ping RTT is sub-millisecond under loopback conditions.
+    \item \textbf{Correctness is preserved}: returned result counts remain consistent with expected positive/negative composition.
 \end{itemize}
 
 \section{Evaluation Conclusion}
-Compared with the previous evaluation draft, this updated chapter introduces measurable, system-level evidence. The benchmark confirms that the proposed features are meaningful under realistic operating assumptions: when configured appropriately, the library can eliminate most unnecessary database lookups and provide clear acceleration in expensive-read workloads, while maintaining correctness guarantees.
+The evaluation now captures two complementary dimensions: query acceleration behavior and transport-level latency. The latest benchmarks show that Bloom-assisted filtering reduces DB load and can provide clear speedup when database access is costly, while IPC/HTTP overhead remains quantifiable and manageable in the current deployment setup.

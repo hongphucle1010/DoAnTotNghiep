@@ -1,0 +1,48 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "report: compile",
+      "type": "shell",
+      "command": "./report-compile",
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "report: open",
+      "type": "shell",
+      "command": "xdg-open \"${workspaceFolder}/Report/.build/main.pdf\"",
+      "problemMatcher": []
+    },
+    {
+      "label": "report: compile and open",
+      "dependsOrder": "sequence",
+      "dependsOn": [
+        "report: compile",
+        "report: open"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "benchmark",
+      "type": "shell",
+      "command": "npm run bench:db",
+      "options": {
+        "cwd": "${workspaceFolder}/BloomFilterLibraryTest"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "librarytest",
+      "type": "shell",
+      "command": "npm run test",
+      "options": {
+        "cwd": "${workspaceFolder}/BloomFilterLibraryTest"
+      },
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

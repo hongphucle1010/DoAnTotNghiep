@@ -1,0 +1,134 @@
+\section{BloomFilterProcess Implementation}
+BloomFilterProcess is implemented as a standalone execution core for metadata-based acceleration. It receives HTTP requests, validates request payloads, dispatches operations to Bloom or RangeLH modules, and returns deterministic responses.
+
+\subsection{Technology Choices}
+The process component is implemented with a performance-oriented stack:
+\begin{itemize}
+    \item \textbf{Programming language}: C++17.
+    \item \textbf{Build tool}: CMake.
+    \item \textbf{Communication library}: cpp-httplib for HTTP server endpoints.
+    \item \textbf{Version control}: Git.
+\end{itemize}
+
+\subsection{HTTP APIs}
+The process exposes the following endpoints:
+
+\textbf{Bloom namespace lifecycle note.}
+Bloom operations are \textbf{explicitly namespace-based}. A namespace must be created first by \texttt{POST /bloom/create}. The process does not auto-create a Bloom filter when \texttt{/bloom/add}, \texttt{/bloom/remove}, or \texttt{/bloom/might-contain} is called.
+
+\texttt{POST /bloom/create}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "expectedValues": <positive integer>,
+  "bloomType": "standard|counting",   // optional, default = "standard"
+  "falsePositiveProbability": <number in (0,1)>   // optional
+  "counterBits": <integer in [1,8]>   // optional, only for counting
+}
+\end{verbatim}
+    \item \textbf{Behavior}: build a Bloom filter for the target namespace using \texttt{BloomBuilder} according to \texttt{bloomType}, then register it in process memory.
+    \item \textbf{Response}: \texttt{OK} on success.
+    \item \textbf{Error cases}: \texttt{400} for invalid payload, invalid type-specific options, or duplicated namespace in current process.
+\end{itemize}
+
+\texttt{POST /bloom/add}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "data": "<string>"
+}
+\end{verbatim}
+    \item \textbf{Response}: \texttt{OK} when data is added.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist (not created yet).
+\end{itemize}
+
+\texttt{POST /bloom/remove}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "data": "<string>"
+}
+\end{verbatim}
+    \item \textbf{Response}: \texttt{OK} when remove operation is accepted.
+    \item \textbf{Semantics}: deterministic deletion is guaranteed when the namespace is created with \texttt{bloomType="counting"}. For \texttt{standard}, remove is accepted but not guaranteed to clear membership bits.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist.
+\end{itemize}
+
+\texttt{GET /bloom/might-contain}
+\begin{itemize}
+    \item \textbf{Request}: query parameters \texttt{bfName:<string>} and \texttt{data:<string>}.
+    \item \textbf{Response}: \texttt{true} or \texttt{false}. \texttt{false} means definitely not present; \texttt{true} means possibly present.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist.
+\end{itemize}
+
+\texttt{POST /bloom/bench/load-sequential-keys}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "to": <positive integer>,
+  "from": <positive integer>,   // optional, default = 1
+  "keyWidth": <integer in [1,32]>   // optional, default = 10
+}
+\end{verbatim}
+    \item \textbf{Behavior}: insert keys in form \texttt{k-\{zeroPadded(i)\}} for \texttt{i in [from,to]} in one server-side loop, then persist once.
+    \item \textbf{Response}: \texttt{OK inserted=<n>}.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist, \texttt{400} for invalid range/size.
+\end{itemize}
+
+\texttt{POST /rangelh/add}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "key": "<string>",
+  "ptr": <integer>
+}
+\end{verbatim}
+    \item \textbf{Response}: \texttt{OK} when the key--pointer relation is inserted into RangeLH metadata.
+\end{itemize}
+
+\texttt{POST /rangelh/remove}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "key": "<string>",
+  "ptr": <integer>
+}
+\end{verbatim}
+    \item \textbf{Response}: \texttt{OK} when the key--pointer relation is removed from RangeLH metadata.
+\end{itemize}
+
+\texttt{GET /rangelh/point-query}
+\begin{itemize}
+    \item \textbf{Request}: query parameters \texttt{bfName:<string>} and \texttt{key:<string>}.
+    \item \textbf{Response}: a comma-separated pointer list (possibly empty), representing records matched by exact key.
+\end{itemize}
+
+\texttt{GET /rangelh/range-query}
+\begin{itemize}
+    \item \textbf{Request}: query parameters \texttt{bfName:<string>}, \texttt{from:<string>}, and \texttt{to:<string>}.
+    \item \textbf{Response}: a comma-separated pointer list (possibly empty), representing records in the requested interval.
+\end{itemize}
+
+Across all API groups, the process uses standard HTTP status semantics: \texttt{200} for successful handling, \texttt{400} for invalid or missing input, \texttt{404} for unknown Bloom namespace in Bloom operations, and \texttt{500} for internal processing errors.
+
+\subsection{Class Diagram}
+Figure~\ref{fig:class-diagram-bf-process-impl} presents the implementation-oriented class diagram of \texttt{BloomFilterProcess}. The diagram highlights the main collaboration flow from HTTP handling to indexing and persistence modules.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{library-design/Class Diagram - Bloom Filter Process.png}
+    \caption{Class diagram -- BloomFilterProcess implementation}
+    \label{fig:class-diagram-bf-process-impl}
+\end{figure}

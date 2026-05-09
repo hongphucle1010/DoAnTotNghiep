@@ -508,7 +508,7 @@ const main = async () => {
         `Simulated latency: +${SIM_DB_LATENCY_MS} ms per DB round-trip, +${SIM_BLOOM_LATENCY_MS} ms per Bloom mightContain (env: BENCH_SIM_DB_LATENCY_MS / BENCH_SIM_BLOOM_LATENCY_MS, or BENCH_SIM_NETWORK_LATENCY_MS for DB-only shorthand).`,
       );
     }
-    await driver.configureBloom({
+    await driver.createBloom({
       bfName,
       expectedValues: EXPECTED_VALUES,
       falsePositiveProbability: BLOOM_P ?? undefined,

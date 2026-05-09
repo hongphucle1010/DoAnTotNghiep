@@ -1,15 +1,7 @@
-services:
-  bloom-ipc:
-    build:
-      context: ./BloomFilterProcess
-      dockerfile: Dockerfile
-    container_name: bloom-ipc
-    ports:
-      - "8080:8080"
-    volumes:
-      - bloom_data:/tmp/bloom-filters
-    restart: unless-stopped
+include:
+  - ./BloomFilterProcess/docker-compose.yml
 
+services:
   bloom-backend:
     build:
       context: .
@@ -34,6 +26,3 @@ services:
     ports:
       - "4173:4173"
     restart: unless-stopped
-
-volumes:
-  bloom_data:

@@ -7,7 +7,7 @@
     "test": "jest --runInBand",
     "test:system": "jest --runInBand",
     "bench:db": "node benchmark/db-vs-library.mjs",
-    "bench:matrix": "node benchmark/bench-matrix.mjs"
+    "bench:ipc": "node benchmark/http-latency.mjs"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
