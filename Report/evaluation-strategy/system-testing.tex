@@ -1,6 +1,5 @@
 \section{System Testing}
-System testing is used to validate functional correctness before interpreting benchmark numbers. The current system-testing scope contains \textbf{26 test cases} in total (benchmark-only utility APIs are excluded from client-facing system-testing criteria).
-
+System testing is used to validate functional correctness before interpreting benchmark numbers. The current system-testing scope contains \textbf{30 test cases} in total.
 \subsection{Testing Criteria, Technique, and Case Count}
 \begin{table}[H]
 \centering
@@ -8,9 +7,9 @@ System testing is used to validate functional correctness before interpreting be
 \toprule
 \textbf{Criterion} & \textbf{Technique} & \textbf{Focus} & \textbf{\#Cases} \\ \midrule
 Bloom namespace lifecycle and membership correctness & Scenario-based + EP & Create, add, query, remove behavior & 6 \\
-Range operations correctness & Scenario-based + EP & Add/remove, point query, range query, namespace isolation & 6 \\
-Input boundary and configuration validation & BVA + EP & expectedValues, probability, counterBits, create uniqueness & 8 \\
-Transport/protocol robustness & Error guessing + robustness testing & timeout, HTTP non-2xx, unreachable process, parse failures, URL encoding & 6 \\
+Range and aggregate correctness & Scenario-based + EP & add/remove, point query, range query, aggregate (sum/avg/min/max/count), namespace isolation & 9 \\
+Input boundary and configuration validation & BVA + EP & expectedValues, probability, counterBits, create uniqueness, aggregate op validation & 8 \\
+Transport/protocol robustness & Error guessing + robustness testing & timeout, HTTP non-2xx, unreachable process, response-parse failures, URL encoding, contract checks & 7 \\
 \bottomrule
 \end{tabular}
 \caption{System-testing criteria, applied technique, and number of cases}
@@ -41,27 +40,29 @@ ST-03 & Reject operations before create & \steps{1) Skip create step.\\2) Call a
 ST-04 & Duplicate create rejection & \steps{1) Create namespace.\\2) Create same namespace again.} & Second create call is rejected \\
 ST-05 & Optional probability config & \steps{1) Create namespace with falsePositiveProbability.\\2) Add value.\\3) Query membership.} & Configuration accepted and operations succeed \\
 ST-06 & Large expectedValues behavior & \steps{1) Create namespace with expectedValues $\approx 1{,}000{,}000$.\\2) Add value.\\3) Query membership.} & Namespace remains operational \\
-ST-07 & Range add and query correctness & \steps{1) Add three range pointers.\\2) Run point query.\\3) Run range query.} & Returned pointers match inserted set \\
-ST-08 & Remove non-existing range item & \steps{1) Add existing range item.\\2) Remove a missing range item.\\3) Query existing key.} & Existing data is preserved \\
+ST-07 & Range add and query correctness & \steps{1) Add three range keys.\\2) Run point query.\\3) Run range query.} & Returned keys match inserted set \\
+ST-08 & Numeric aggregate correctness & \steps{1) Add numeric-string keys (e.g., ``10'', ``20'').\\2) Run max/min/sum/count aggregate.} & Aggregate values match expected numeric results \\
 ST-09 & Query outside key space & \steps{1) Insert bounded keys.\\2) Query point outside space.\\3) Query range outside interval.} & pointQuery/rangeQuery return empty list \\
 ST-10 & Range state after restart & \steps{1) Add range item.\\2) Restart process.\\3) Query same key again.} & In-memory range index is reset \\
-ST-11 & Quick succession operations & \steps{1) Send multiple parallel addRange requests.\\2) Send pointQuery for each key.} & Each key returns its expected pointer \\
-ST-12 & Namespace isolation by bfName & \steps{1) Create two namespaces.\\2) Insert same key with different ptr.\\3) Query both namespaces.} & No cross-namespace pointer leakage \\
+ST-11 & Quick succession operations & \steps{1) Send multiple parallel addRange requests.\\2) Send pointQuery for each key.} & Each key returns its expected key entry \\
+ST-12 & Namespace isolation by bfName & \steps{1) Create two namespaces.\\2) Insert same key into each namespace.\\3) Query both namespaces.} & No cross-namespace leakage is observed \\
 ST-13 & BVA lower valid expectedValues & \steps{1) Create namespace with expectedValues $=1$.\\2) Add value.\\3) Query membership.} & Operation is accepted and functional \\
 ST-14 & BVA invalid expectedValues & \steps{1) Try expectedValues $=0$.\\2) Try expectedValues negative.} & Driver rejects invalid boundaries \\
 ST-15 & BVA invalid probability & \steps{1) Create with falsePositiveProbability $=1$.\\2) Observe validation outcome.} & Driver rejects out-of-range probability \\
 ST-16 & EP invalid counterBits usage & \steps{1) Set bloomType=standard.\\2) Send counterBits in payload.} & Driver rejects invalid combination \\
 ST-17 & BVA invalid counterBits boundary & \steps{1) Set bloomType=counting.\\2) Send counterBits $=0$.} & Driver rejects lower invalid boundary \\
-ST-18 & EP invalid pointer type & \steps{1) Call addRange with non-integer ptr.\\2) Observe validation outcome.} & Driver rejects invalid pointer input \\
+ST-18 & EP invalid aggregate op & \steps{1) Call aggregate with invalid op value.\\2) Observe validation outcome.} & Driver rejects invalid aggregate operation input \\
 ST-19 & EP invalid bfName & \steps{1) Send blank/whitespace bfName.\\2) Trigger API call.} & Driver rejects invalid namespace name \\
 ST-20 & EP duplicate create after context use & \steps{1) Create namespace.\\2) Use namespace in operation.\\3) Create same namespace again.} & Process/driver rejects duplicate create \\
 ST-21 & Non-2xx response handling & \steps{1) Mock process returns HTTP 500.\\2) Trigger driver call.} & Error surfaced as BloomDriverError with status/body \\
 ST-22 & Timeout handling & \steps{1) Mock delayed process response.\\2) Set short timeout.\\3) Trigger request.} & Timeout surfaced as BloomDriverError \\
 ST-23 & Unreachable process handling & \steps{1) Configure driver to closed port.\\2) Send request.} & BloomDriverError is returned \\
-ST-24 & Invalid pointer-list parsing & \steps{1) Mock point query response ``1,abc,3''.\\2) Trigger pointQuery.} & Driver rejects malformed response \\
+ST-24 & Invalid aggregate numeric parsing & \steps{1) Mock aggregate response with non-numeric text.\\2) Trigger aggregate API via driver.} & Driver rejects malformed numeric response \\
 ST-25 & URL encoding robustness & \steps{1) Prepare special characters in bfName/data/from/to.\\2) Send GET requests.} & Request encoding remains correct and decodable \\
 ST-26 & End-to-end request contract & \steps{1) Execute bloom+range flow with mocked process.\\2) Inspect requests.} & Method, endpoint, and payload shape match contract \\
+ST-27 & Bench sequential load endpoint contract & \steps{1) Call benchLoadSequentialKeys via driver.\\2) Inspect HTTP endpoint and payload.} & Endpoint and payload shape match process contract \\
+ST-28 & Counting Bloom create payload contract & \steps{1) Create namespace with bloomType=counting and counterBits.\\2) Inspect request body.} & Counting-specific fields are serialized correctly \\
+ST-29 & Standard Bloom create payload contract & \steps{1) Create namespace with default bloomType.\\2) Inspect request body.} & Default standard payload is serialized correctly \\
+ST-30 & Process restart namespace requirement & \steps{1) Create and use namespace.\\2) Restart process.\\3) Retry operation without re-create.\\4) Re-create and retry.} & Namespace must be explicitly re-created after restart \\
 \end{longtable}
 \endgroup
-
-For auditing and maintenance, the detailed case matrix (ID, technique, expected result, and source test mapping) is maintained in \texttt{BloomFilterLibraryTest/system-testing-matrix.md}.

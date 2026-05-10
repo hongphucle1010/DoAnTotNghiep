@@ -1,0 +1,77 @@
+\chapter{Telecommunications Dataset}
+
+\textit{In Chapter \thechapter, we introduce the telecommunications dataset and how we apply the library to support SQL queries on it.}
+
+\section{Dataset overview}
+The experimental evaluation of this thesis leverage a real-world telecommunications billing dataset titled "Doanh\_brcd\_didong". This dataset contains transactional records of telecommunications services from June 2023, specifically focusing on Broadband (BRCD) and mobile services.\\
+
+The dataset consists of several key attributes:
+\begin{itemize}
+    \item Unit ID (Mã đơn vị): A numerical identifier representing the specific business unit responsible for the customer.
+
+    \item Payment ID (Mã thanh toán): A unique alphanumeric string identify a customer transaction.
+
+    \item Customer Name (Tên khách hàng): A variable-length string field containing full names in Vietnamese of customers.
+
+    \item Address (Địa chỉ): A  long-form string attribute containing hierarchical geographic data to represent the addresses of customers.
+
+    \item Accrued Amount (Phát sinh): A non-negative numerical value representing the total service cost calculated for the specific billing cycle.
+
+    \item Paid Amount (Trả): A numerical value representing the actual amount of money collected from the customer.
+
+    \item Billing Month (Tháng): A temporal identifier stored in a fixed YYYYMM string format to represent when the transaction completed.
+
+    \item Service Type (Dịch vụ): A short categorical code representing the type of services provided for customers.
+\end{itemize}
+
+\section{Real-World Library Usecases }
+\subsection{Use Case 1: High-Throughput Membership Validation}
+\textbf{Goal:} Answer point queries to verify billing existence without querying the database disk.\\
+
+\textbf{Context: Billing Peak Problem}\\
+In the telecommunications industry, data access patterns are not uniform. To be specific, When billing cycles close, companies experience a large amount of billing queries. During this period, millions of subscribers attempt to access their statements simultaneously to check their subscription billings by using "Mã thanh toán" attribute.\\
+
+\textbf{Limitations:}
+\begin{itemize}
+    \item \textbf{The bottleneck:} Traditional RDBMS struggle with high-concurrency point queries because each query requires a lot of steps including a database connection, buffer cache checks, and potentially random I/O, which leads to high overhead.
+    \item \textbf{The invalid queries:} A large portion of this traffic is "wasteful" because users entering incorrect IDs. It could be that users attempt to scrape data by guessing "Mã thanh toán", or request for data that hasn't been synchronized yet. Each of these invalid requests consumes expensive database CPU and memory cycles."
+\end{itemize}
+
+\textbf{Library solution:}
+\begin{itemize}
+    \item The library leverages the power of Bloom Filter to store the "Mã thanh toán".
+    \item When an user queries a billing, the library uses the corresponding Bloom Filter to check the existence of entered "Mã thanh toán" first.
+    \item If the Bloom Filter claims that the "Mã thanh toán" does not exist, the library returns "Not Found" status immediately back to the user.
+    \item If the Bloom Filter says that the "Mã thanh toán" might exist, the library will forward that query to the database.
+\end{itemize}
+
+\textbf{Library benefits:}
+\begin{itemize}
+    \item \textbf{Bypassing the Connection Pool:} By answering the query at the application layer, the library prevent the applications from exhausting the Database Connection Pool, which is a common cause of system crashes during peak loads.
+    \item \textbf{Memory Efficiency:} Storing all "Mã thanh toán" strings in a cache would require Gigabytes of RAM. Meanwhile, our library uses Bloom Filters that allows we to store millions of transaction in just a few Megabytes.
+\end{itemize}
+
+\subsection{Use Case 2: Instant Aggregation Queries}
+\textbf{Goals:} Answer aggregate queries (SUM, MAX, MIN, COUNT) for specific unit ranges without accessing to the database.\\
+
+\textbf{Context: Real-time Dashboard Problem}\\
+In administrative management, executives often need to monitor revenue performance across different branches. In the "Doanh\_brcd\_didong" dataset, this involves querying the "Phát sinh" (Accrued Amount) across a range of "Mã đơn vị" (Unit ID).\\
+
+\textbf{Limitations:}
+\begin{itemize}
+    \item \textbf{High overhead:} Applying aggregate queries on large dataset requires a lot of resource consumption which leads to intense overhead.
+    \item \textbf{Storage Inefficiency:} Traditional indexes like B+ Trees store redundant keys and pointers to support balancing, which leads to a large memory consumption. This way makes it difficult to host a full-scale index within the application's RAM, forcing the application to rely on the RDBMS and disk-based storage.
+\end{itemize}
+
+\textbf{Library solution:}
+\begin{itemize}
+    \item The library leverages the power of RangeLH which built on top of the Linear Hashing. Unlike B+ Trees, RangeLH minimizes structural overhead and redundant keys which leads to low memory consumption. By this way, the whole indexing for "Doanh\_brcd\_didong" dataset can be placed in the application’s RAM rather than on the database's disk.
+    \item The library uses the RangeLH to resolve some aggregate queries directly in the application without reaching to the database.
+\end{itemize}
+
+\textbf{Library benefits:}
+\begin{itemize}
+    \item \textbf{High Concurrency Support:} By resolving analytical queries in the application's RAM, the library prevents partial heavy read requests to database, allowing the RDBMS to focus more on transaction processing.
+    \item \textbf{Reducing Disk I/O:} Because the RangeLH can run in the RAM, so it reduces the I/O overhead which is one of the main causes for latency.
+\end{itemize}
+

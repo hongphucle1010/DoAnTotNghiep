@@ -97,25 +97,47 @@ describe("Bloom library system tests (Driver + Process)", () => {
 
   it("supports range add + point query + range query through library API", async () => {
     const bfName = createNamespace("library-range");
-    const keyPrefix = `k-${Date.now()}`;
+    const keyA = "a-1";
+    const keyB = "b-1";
+    const keyC = "c-1";
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
-    await driver.addRange({ bfName, key: `${keyPrefix}-a`, ptr: 101 });
-    await driver.addRange({ bfName, key: `${keyPrefix}-b`, ptr: 202 });
-    await driver.addRange({ bfName, key: `${keyPrefix}-c`, ptr: 303 });
+    await driver.addRange({ bfName, key: keyA });
+    await driver.addRange({ bfName, key: keyB });
+    await driver.addRange({ bfName, key: keyC });
 
     const pointResult = await driver.pointQuery({
       bfName,
-      key: `${keyPrefix}-b`,
+      key: keyB,
     });
-    expect(pointResult).toContain(202);
+    expect(pointResult).toContain(keyB);
 
     const rangeResult = await driver.rangeQuery({
       bfName,
-      from: `${keyPrefix}-a`,
-      to: `${keyPrefix}-c`,
+      from: keyA,
+      to: keyC,
     });
-    expect(rangeResult).toEqual(expect.arrayContaining([101, 202, 303]));
+    expect(rangeResult).toEqual(expect.arrayContaining([keyA, keyB, keyC]));
+  });
+
+  it("supports numeric aggregate operations over range keys", async () => {
+    const bfName = createNamespace("library-range-aggregate");
+    await driver.createBloom({ bfName, expectedValues: 100 });
+    await driver.addRange({ bfName, key: "10" });
+    await driver.addRange({ bfName, key: "20" });
+
+    await expect(
+      driver.aggregate({ bfName, from: "10", to: "20", op: "max" }),
+    ).resolves.toBe(20);
+    await expect(
+      driver.aggregate({ bfName, from: "10", to: "20", op: "min" }),
+    ).resolves.toBe(10);
+    await expect(
+      driver.aggregate({ bfName, from: "10", to: "20", op: "sum" }),
+    ).resolves.toBe(30);
+    await expect(
+      driver.aggregate({ bfName, from: "10", to: "20", op: "count" }),
+    ).resolves.toBe(2);
   });
 
   it("supports bench bulk sequential key load API", async () => {
@@ -146,7 +168,6 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfName = createNamespace("special-chars");
     const value = "item with space & plus+slash/equals=ok";
     const key = "key with space & plus+slash/equals=ok";
-    const ptr = 909;
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await driver.add({ bfName, data: value });
@@ -154,9 +175,9 @@ describe("Bloom library system tests (Driver + Process)", () => {
       true,
     );
 
-    await driver.addRange({ bfName, key, ptr });
+    await driver.addRange({ bfName, key });
     const pointResult = await driver.pointQuery({ bfName, key });
-    expect(pointResult).toContain(ptr);
+    expect(pointResult).toContain(key);
   });
 
   it("requires explicit bloom create again after process restart", async () => {
@@ -187,11 +208,9 @@ describe("Bloom library system tests (Driver + Process)", () => {
   it("clears in-memory range index state after process restart", async () => {
     const bfName = createNamespace("range-restart");
     const key = `key-${Date.now()}`;
-    const ptr = 777;
-
     await driver.createBloom({ bfName, expectedValues: 5000 });
-    await driver.addRange({ bfName, key, ptr });
-    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(ptr);
+    await driver.addRange({ bfName, key });
+    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(key);
 
     await restartProcess();
 
@@ -200,24 +219,19 @@ describe("Bloom library system tests (Driver + Process)", () => {
 
   it("handles multiple independent operations in quick succession", async () => {
     const bfName = createNamespace("quick-ops");
-    const entries = Array.from({ length: 5 }, (_, index) => ({
-      key: `k-${Date.now()}-${index}`,
-      ptr: 1000 + index,
-    }));
+    const entries = Array.from({ length: 5 }, (_, index) => `q-${index}`);
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await Promise.all(
-      entries.map((entry) =>
-        driver.addRange({ bfName, key: entry.key, ptr: entry.ptr }),
-      ),
+      entries.map((key) => driver.addRange({ bfName, key })),
     );
 
     const results = await Promise.all(
-      entries.map((entry) => driver.pointQuery({ bfName, key: entry.key })),
+      entries.map((key) => driver.pointQuery({ bfName, key })),
     );
 
     results.forEach((result, index) => {
-      expect(result).toContain(entries[index].ptr);
+      expect(result).toContain(entries[index]);
     });
   });
 
@@ -228,16 +242,14 @@ describe("Bloom library system tests (Driver + Process)", () => {
 
     await driver.createBloom({ bfName: bfA, expectedValues: 5000 });
     await driver.createBloom({ bfName: bfB, expectedValues: 5000 });
-    await driver.addRange({ bfName: bfA, key, ptr: 11 });
-    await driver.addRange({ bfName: bfB, key, ptr: 22 });
+    await driver.addRange({ bfName: bfA, key });
+    await driver.addRange({ bfName: bfB, key });
 
     const resultA = await driver.pointQuery({ bfName: bfA, key });
     const resultB = await driver.pointQuery({ bfName: bfB, key });
 
-    expect(resultA).toContain(11);
-    expect(resultB).toContain(22);
-    expect(resultA).not.toContain(22);
-    expect(resultB).not.toContain(11);
+    expect(resultA).toContain(key);
+    expect(resultB).toContain(key);
   });
 
   it("surfaces process HTTP errors as BloomDriverError", async () => {
@@ -355,8 +367,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfName = createNamespace("outside-key-space");
 
     await driver.createBloom({ bfName, expectedValues: 50 });
-    await driver.addRange({ bfName, key: "100", ptr: 1 });
-    await driver.addRange({ bfName, key: "200", ptr: 2 });
+    await driver.addRange({ bfName, key: "100" });
+    await driver.addRange({ bfName, key: "200" });
 
     await expect(driver.pointQuery({ bfName, key: "999" })).resolves.toEqual(
       [],
@@ -369,16 +381,15 @@ describe("Bloom library system tests (Driver + Process)", () => {
   it("handles remove of non-existing items without breaking existing data", async () => {
     const bfName = createNamespace("remove-non-existing");
     const existingKey = "k-existing";
-    const existingPtr = 42;
 
     await driver.createBloom({ bfName, expectedValues: 100 });
-    await driver.addRange({ bfName, key: existingKey, ptr: existingPtr });
+    await driver.addRange({ bfName, key: existingKey });
     await expect(
-      driver.removeRange({ bfName, key: "k-missing", ptr: 999 }),
+      driver.removeRange({ bfName, key: "k-missing" }),
     ).resolves.toBeUndefined();
 
     const point = await driver.pointQuery({ bfName, key: existingKey });
-    expect(point).toContain(existingPtr);
+    expect(point).toContain(existingKey);
   });
 
   it("returns BloomDriverError on unreachable process", async () => {

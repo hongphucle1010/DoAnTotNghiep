@@ -95,10 +95,13 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
         return { body: "true" };
       }
       if (req.url?.startsWith("/rangelh/point-query")) {
-        return { body: "1, 2,3" };
+        return { body: "k1,k2,k3" };
       }
       if (req.url?.startsWith("/rangelh/range-query")) {
-        return { body: "8,9" };
+        return { body: "r8,r9" };
+      }
+      if (req.url?.startsWith("/rangelh/aggregate")) {
+        return { body: "20" };
       }
 
       return { body: "" };
@@ -112,18 +115,25 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       data: "A001",
     });
     await driver.remove({ bfName: "orders", data: "A001" });
-    await driver.addRange({ bfName: "orders", key: "10", ptr: 42 });
-    await driver.removeRange({ bfName: "orders", key: "10", ptr: 42 });
+    await driver.addRange({ bfName: "orders", key: "10" });
+    await driver.removeRange({ bfName: "orders", key: "10" });
     const point = await driver.pointQuery({ bfName: "orders", key: "10" });
     const range = await driver.rangeQuery({
       bfName: "orders",
       from: "01",
       to: "10",
     });
+    const aggregate = await driver.aggregate({
+      bfName: "orders",
+      from: "01",
+      to: "10",
+      op: "max",
+    });
 
     expect(contains).toBe(true);
-    expect(point).toEqual([1, 2, 3]);
-    expect(range).toEqual([8, 9]);
+    expect(point).toEqual(["k1", "k2", "k3"]);
+    expect(range).toEqual(["r8", "r9"]);
+    expect(aggregate).toBe(20);
 
     expect(requests[0]).toMatchObject({
       method: "POST",
@@ -165,7 +175,6 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     expect(JSON.parse(requests[4].body)).toEqual({
       bfName: "orders",
       key: "10",
-      ptr: 42,
     });
 
     expect(requests[5]).toMatchObject({
@@ -175,7 +184,6 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     expect(JSON.parse(requests[5].body)).toEqual({
       bfName: "orders",
       key: "10",
-      ptr: 42,
     });
 
     expect(requests[6]).toMatchObject({
@@ -186,6 +194,10 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     expect(requests[7]).toMatchObject({
       method: "GET",
       url: "/rangelh/range-query?bfName=orders&from=01&to=10",
+    });
+    expect(requests[8]).toMatchObject({
+      method: "GET",
+      url: "/rangelh/aggregate?bfName=orders&from=01&to=10&op=max",
     });
   });
 
@@ -299,7 +311,12 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       }),
     ).rejects.toMatchObject({ name: "BloomDriverError" });
     await expect(
-      driver.addRange({ bfName: "orders", key: "k-1", ptr: 1.5 }),
+      driver.aggregate({
+        bfName: "orders",
+        from: "1",
+        to: "2",
+        op: "invalid-op" as unknown as "sum",
+      }),
     ).rejects.toMatchObject({ name: "BloomDriverError" });
     await expect(
       driver.mightContain({ bfName: "   ", data: "A001" }),
@@ -314,7 +331,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
         return { body: "false" };
       }
       if (req.url?.startsWith("/rangelh/range-query")) {
-        return { body: "11,12" };
+        return { body: "v11,v12" };
       }
       return { body: "" };
     });
@@ -328,7 +345,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     await driver.mightContain({ bfName, data });
     const result = await driver.rangeQuery({ bfName, from, to });
 
-    expect(result).toEqual([11, 12]);
+    expect(result).toEqual(["v11", "v12"]);
     expect(requests[0]).toMatchObject({
       method: "GET",
       url: "/bloom/might-contain?bfName=orders%2Fspecial&data=x+y%2Bz%2F1%3D%3F",
@@ -339,10 +356,10 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("throws BloomDriverError when pointer list response cannot be parsed", async () => {
+  it("throws BloomDriverError when aggregate response cannot be parsed", async () => {
     await startServer((req) => {
-      if (req.url?.startsWith("/rangelh/point-query")) {
-        return { body: "1,abc,3" };
+      if (req.url?.startsWith("/rangelh/aggregate")) {
+        return { body: "NaN?" };
       }
       return { body: "" };
     });
@@ -350,10 +367,15 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     const driver = new BloomFilterDriver({ baseUrl });
 
     await expect(
-      driver.pointQuery({ bfName: "orders", key: "k-1" }),
+      driver.aggregate({
+        bfName: "orders",
+        from: "1",
+        to: "2",
+        op: "sum",
+      }),
     ).rejects.toMatchObject({
       name: "BloomDriverError",
-      message: expect.stringContaining('Unable to parse pointer value "abc"'),
+      message: expect.stringContaining('Unable to parse numeric value "NaN?"'),
     });
   });
 

@@ -69,11 +69,10 @@ The process exposes the following endpoints:
 \begin{verbatim}
 {
   "bfName": "<string>",
-  "key": "<string>",
-  "ptr": <integer>
+  "key": "<string>"
 }
 \end{verbatim}
-    \item \textbf{Response}: \texttt{OK} when the key--pointer relation is inserted into RangeLH metadata.
+    \item \textbf{Response}: \texttt{OK} when the key is inserted into the RangeLH-backed storage context.
 \end{itemize}
 
 \texttt{POST /rangelh/remove}
@@ -82,23 +81,33 @@ The process exposes the following endpoints:
 \begin{verbatim}
 {
   "bfName": "<string>",
-  "key": "<string>",
-  "ptr": <integer>
+  "key": "<string>"
 }
 \end{verbatim}
-    \item \textbf{Response}: \texttt{OK} when the key--pointer relation is removed from RangeLH metadata.
+    \item \textbf{Response}: \texttt{OK} when the key is removed from the RangeLH-backed storage context.
 \end{itemize}
 
 \texttt{GET /rangelh/point-query}
 \begin{itemize}
     \item \textbf{Request}: query parameters \texttt{bfName:<string>} and \texttt{key:<string>}.
-    \item \textbf{Response}: a comma-separated pointer list (possibly empty), representing records matched by exact key.
+    \item \textbf{Response}: a comma-separated key list (possibly empty), representing records matched by exact key.
 \end{itemize}
 
 \texttt{GET /rangelh/range-query}
 \begin{itemize}
     \item \textbf{Request}: query parameters \texttt{bfName:<string>}, \texttt{from:<string>}, and \texttt{to:<string>}.
-    \item \textbf{Response}: a comma-separated pointer list (possibly empty), representing records in the requested interval.
+    \item \textbf{Response}: a comma-separated key list (possibly empty), representing records in the requested interval.
+\end{itemize}
+
+\texttt{GET /rangelh/aggregate}
+\begin{itemize}
+    \item \textbf{Request}: query parameters \texttt{bfName:<string>}, \texttt{from:<string>}, \texttt{to:<string>}, and \texttt{op:<sum|avg|min|max|count>}.
+    \item \textbf{Response}: a numeric aggregate value returned as plain text.
+    \item \textbf{Semantics}:
+    \begin{itemize}
+        \item \texttt{count} returns number of matched keys in the requested interval.
+        \item \texttt{sum/avg/min/max} require numeric key values; non-numeric keys produce \texttt{400}.
+    \end{itemize}
 \end{itemize}
 
 Across all API groups, the process uses standard HTTP status semantics: \texttt{200} for successful handling, \texttt{400} for invalid or missing input, \texttt{404} for unknown Bloom namespace in Bloom operations, and \texttt{500} for internal processing errors.
