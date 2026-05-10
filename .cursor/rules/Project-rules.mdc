@@ -18,3 +18,11 @@ Thư mục Report được tạo ra để viết report về project, bằng LaT
 Thư mục resource gồm các tài liệu liên quan đến dự án. Riêng file Thesis_Win.pdf không liên quan đến đồ án, nhưng rất quan trọng, vì đó là bài đồ án mẫu, cần dựa theo để viết văn phong đồ án cho hợp lý.
 Thư mục report gồm các file LaTeX để viết report về project.
 Script compile report là report-compile.
+
+\*\* Update 10/5/2026:
+Đề tài của dự án là: Nghiên cứu và phát triển giải pháp xử lý và truy vấn dữ liệu dòng cho công ty viễn thông dùng Bloom Filter
+
+Mô tả:
+Xử lý và truy vấn dữ liệu dòng theo thời gian mất nhiều thời gian nên gây ra nhiều hạn chế trong việc phân tích và trực quan hoá.
+Đề tài này hướng đến nghiên cứu và phát triển một giải pháp xử lý & truy vấn dữ liệu dòng ứng dụng cho công ty viễn thông (Telco).
+Giải pháp dùng kỹ thuật Bloom Filter để tạo ra một lớp dữ liệu mới cho phép thực hiện một số phép tính nhanh hơn so với thực thi trên tập dữ liệu thô. Việc xây dựng lớp dữ liệu cũng như các thuật toán dùng Bloom Filter giải quyết được yêu cầu dữ liệu được cập nhật liên tục theo thời gian.

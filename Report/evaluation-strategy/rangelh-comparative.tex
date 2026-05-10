@@ -81,5 +81,5 @@ In the benchmark results, we can see that the B+ tree has better range query in 
 
 The reason for the time consistency in the range query is that the height of the dyadic interval tree in BloomRF is fixed regardless of the number of elements. The height only depends on the length of the key and the initial configurations. Range query operation mainly heavily depends on the Worker Discovery algorithm of the BloomRF to find the first desired worker. As the height of the dyadic interval tree is unchanged, the Worker Discovery algorithm only needs a certain time to traverse the tree.
 
-\subsection{Evaluation Summary}
+\subsection{Discussion}
 Through the benchmark, there are trade-offs between write-time and read-time efficiency in the RangeLH compared to the  B+ tree. The result shows that the B+ tree is a strong candidate for write-heavy workloads with small datasets, while the RangeLH is better in read-intensive scenarios with large datasets.

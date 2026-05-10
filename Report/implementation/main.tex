@@ -1,29 +1,13 @@
 \chapter{Implementation}
 
-\textit{This chapter presents how the proposed design is realized in practice. The focus is on implementation direction, technology choices, and integration strategy rather than low-level source code details.}
+\textit{This chapter presents the implementation of the proposed acceleration library, focusing on how architectural decisions in previous chapters are realized in code and runtime behavior.}
 
 \section{Implementation Overview}
-From the design presented in previous chapters, the implementation follows a separation-of-concerns direction with two core deliverables in this project scope:
+The implementation follows the architecture introduced earlier:
 \begin{itemize}
     \item \textbf{BloomFilterProcess}: an independent process that manages Bloom-based metadata and RangeLH indexing.
     \item \textbf{BloomFilterDriver}: a library layer that exposes a stable API and handles communication with the process.
 \end{itemize}
 
-This direction keeps the indexing core independent from application business logic and supports easier integration in different backend systems.
-
 \input{implementation/process-implementation}
-
 \input{implementation/driver-implementation}
-
-\section{Integration Strategy}
-The integration strategy follows a correctness-first policy:
-\begin{enumerate}
-    \item The application invokes the driver to check metadata before expensive database paths.
-    \item If non-membership is confirmed, unnecessary database lookup is skipped.
-    \item If membership is possible, the application falls back to deterministic database execution.
-\end{enumerate}
-
-This strategy preserves functional correctness while reducing unnecessary database access in suitable workloads.
-
-\section{Implementation Outcome}
-Overall, the implementation successfully realizes the main design goals: process-level modularity, stable driver-based integration, and practical support for Bloom and RangeLH operations. This implementation foundation is evaluated in the next chapter through system testing and benchmark experiments.

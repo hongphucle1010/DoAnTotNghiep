@@ -7,104 +7,25 @@ The evaluation focuses on four objectives:
 \begin{itemize}
     \item \textbf{Functional Correctness}: verify that Bloom-assisted execution preserves query correctness.
     \item \textbf{Query Performance}: compare DB-only query throughput and latency against Bloom-assisted query execution.
-    \item \textbf{Database Load Reduction}: quantify how many DB lookups are pruned by Bloom in mixed positive/negative workloads.
-    \item \textbf{IPC Overhead Visibility}: measure request round-trip latency for the process communication path.
+    \item \textbf{Database Load Reduction}: quantify how many DB lookups are pruned by Bloom.
+    \item \textbf{IPC Overhead Visibility}: measure request latency for the process communication.
 \end{itemize}
 
 \section{Evaluation Methodology}
 The evaluation is organized into two complementary activities: system testing and benchmarking. System testing is used to validate functional correctness of driver--process integration and query behavior. Benchmarking is used to quantify runtime behavior under representative workloads. To keep methodological consistency with actual experimental evidence, benchmark-specific execution modes, workloads, and metrics are presented directly inside each benchmark section.
 
-\section{System Testing}
-\subsection{Functional Correctness}
-System tests are used to validate end-to-end correctness before interpreting benchmark outcomes. The evaluated behaviors include:
-\begin{itemize}
-    \item correctness of membership checks and no-false-negative expectation,
-    \item insert/delete consistency with metadata updates,
-    \item correctness of point query and range query integration flow,
-    \item request/response stability between driver and process under repeated operations.
-\end{itemize}
+\input{evaluation-strategy/system-testing}
 
-\section{Benchmark I: Query Benchmark (DB vs Bloom-assisted)}
-This benchmark compares two execution modes:
-\begin{itemize}
-    \item \textbf{DB-only baseline}: every query is executed directly against PostgreSQL.
-    \item \textbf{Bloom-assisted mode}: query first calls \texttt{mightContain}; DB is queried only when Bloom returns \texttt{true}.
-\end{itemize}
+\input{evaluation-strategy/benchmark-db-vs-bloom}
 
-The workload is mixed with approximately $50\%$ positive queries (keys exist) and $50\%$ negative queries (keys do not exist). Reported metrics include elapsed time, throughput, database query reduction rate, observed Bloom false-positive rate, and end-to-end correctness.
-
-Latest saved result file:
-\texttt{BloomFilterLibraryTest/.cache/bench-results/db-vs-library-latest.json}
-
-Configuration:
-\begin{itemize}
-    \item Dataset size: $N = 100{,}000$
-    \item Query count: $Q = 10{,}000$
-    \item Simulated DB latency: $40$ ms per DB round-trip
-    \item Simulated Bloom RPC latency: $0$ ms
-\end{itemize}
-
-\begin{table}[H]
-\centering
-\begin{tabular}{@{}lrr@{}}
-\toprule
-\textbf{Scenario} & \textbf{Elapsed Time (ms)} & \textbf{Throughput (q/s)} \\ \midrule
-DB-only query workload & 408666.05 & 24.47 \\
-Bloom-assisted query workload & 212074.10 & 47.15 \\ \bottomrule
-\end{tabular}
-\caption{Latest query benchmark result ($N=100{,}000$, $Q=10{,}000$)}
-\label{tab:query_benchmark_latest}
-\end{table}
-
-\textbf{Observed indicators:}
-\begin{itemize}
-    \item Query speedup (DB-only / assisted): $1.93\times$
-    \item DB query reduction: $49.42\%$
-    \item Observed Bloom false-positive rate (negative queries): $1.16\%$
-    \item Correctness check: found $5000/10000$ as expected for mixed workload.
-\end{itemize}
-
-\section{Benchmark II: IPC/HTTP Latency Benchmark}
-This benchmark measures request round-trip latency of the process communication path. Reported metrics include RTT min/mean/max, percentile RTT (P50/P95/P99), and approximate throughput in requests per second.
-
-Latest saved result file:
-\texttt{BloomFilterLibraryTest/.cache/bench-results/http-latency-latest.json}
-
-Configuration:
-\begin{itemize}
-    \item Endpoint: \texttt{/bloom/bench/ping}
-    \item Measured requests: $10{,}000$
-    \item Warmup requests: $100$
-\end{itemize}
-
-\begin{table}[H]
-\centering
-\begin{tabular}{@{}lr@{}}
-\toprule
-\textbf{Metric} & \textbf{Value} \\ \midrule
-Min RTT (ms) & 0.132 \\
-Mean RTT (ms) & 0.396 \\
-P50 RTT (ms) & 0.374 \\
-P95 RTT (ms) & 0.654 \\
-P99 RTT (ms) & 0.872 \\
-Max RTT (ms) & 4.345 \\
-Approx. throughput (req/s) & 2522.81 \\ \bottomrule
-\end{tabular}
-\caption{Latest IPC/HTTP latency benchmark result}
-\label{tab:ipc_latency_latest}
-\end{table}
+\input{evaluation-strategy/benchmark-ipc-http}
 
 \section{Benchmark III: RangeLH vs B+Tree Comparative Benchmark}
 \input{evaluation-strategy/rangelh-comparative}
 
-\section{Discussion}
-The latest results provide the following insights:
-\begin{itemize}
-    \item \textbf{Bloom-assisted pruning is effective}: around half of DB queries are pruned in the mixed workload.
-    \item \textbf{End-to-end speedup depends on DB cost}: with simulated DB latency, assisted mode reaches nearly $2\times$ speedup.
-    \item \textbf{IPC overhead is measurable and low in local setup}: mean ping RTT is sub-millisecond under loopback conditions.
-    \item \textbf{Correctness is preserved}: returned result counts remain consistent with expected positive/negative composition.
-\end{itemize}
-
 \section{Evaluation Conclusion}
-The evaluation now captures two complementary dimensions: query acceleration behavior and transport-level latency. The latest benchmarks show that Bloom-assisted filtering reduces DB load and can provide clear speedup when database access is costly, while IPC/HTTP overhead remains quantifiable and manageable in the current deployment setup.
+This evaluation demonstrates that the proposed Bloom-assisted strategy is functionally correct, operationally stable, and capable of significantly reducing database workload. Across all tested conditions, approximately half of DB queries are pruned while maintaining consistent result correctness.
+
+From a performance perspective, the system exhibits a latency-dependent trade-off. Bloom-assisted execution does not universally outperform direct DB querying; instead, its advantage emerges when DB round-trip cost becomes high enough to amortize IPC and filter-check overhead. In the current experiments, this transition appears between $20$ ms and $40$ ms simulated DB latency, with a measured peak gain of $1.92\times$ at $40$ ms.
+
+Overall, the chapter confirms that Bloom-based pre-filtering is a practical optimization for high-latency data-access scenarios, while also clarifying the operating conditions under which it should be enabled to achieve net end-to-end benefit.

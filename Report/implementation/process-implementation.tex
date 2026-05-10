@@ -1,5 +1,5 @@
 \section{BloomFilterProcess Implementation}
-BloomFilterProcess is implemented as a standalone execution core for metadata-based acceleration. It receives HTTP requests, validates request payloads, dispatches operations to Bloom or RangeLH modules, and returns deterministic responses.
+BloomFilterProcess is implemented as a standalone process. It receives HTTP requests, validates request payloads, dispatches operations to Bloom or RangeLH modules, and returns responses.
 
 \subsection{Technology Choices}
 The process component is implemented with a performance-oriented stack:
@@ -12,10 +12,6 @@ The process component is implemented with a performance-oriented stack:
 
 \subsection{HTTP APIs}
 The process exposes the following endpoints:
-
-\textbf{Bloom namespace lifecycle note.}
-Bloom operations are \textbf{explicitly namespace-based}. A namespace must be created first by \texttt{POST /bloom/create}. The process does not auto-create a Bloom filter when \texttt{/bloom/add}, \texttt{/bloom/remove}, or \texttt{/bloom/might-contain} is called.
-
 \texttt{POST /bloom/create}
 \begin{itemize}
     \item \textbf{Request}: JSON payload
@@ -56,7 +52,7 @@ Bloom operations are \textbf{explicitly namespace-based}. A namespace must be cr
 }
 \end{verbatim}
     \item \textbf{Response}: \texttt{OK} when remove operation is accepted.
-    \item \textbf{Semantics}: deterministic deletion is guaranteed when the namespace is created with \texttt{bloomType="counting"}. For \texttt{standard}, remove is accepted but not guaranteed to clear membership bits.
+    \item \textbf{Semantics}: deterministic deletion is guaranteed when the namespace is created with \texttt{bloomType="counting"}.
     \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist.
 \end{itemize}
 
@@ -65,22 +61,6 @@ Bloom operations are \textbf{explicitly namespace-based}. A namespace must be cr
     \item \textbf{Request}: query parameters \texttt{bfName:<string>} and \texttt{data:<string>}.
     \item \textbf{Response}: \texttt{true} or \texttt{false}. \texttt{false} means definitely not present; \texttt{true} means possibly present.
     \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist.
-\end{itemize}
-
-\texttt{POST /bloom/bench/load-sequential-keys}
-\begin{itemize}
-    \item \textbf{Request}: JSON payload
-\begin{verbatim}
-{
-  "bfName": "<string>",
-  "to": <positive integer>,
-  "from": <positive integer>,   // optional, default = 1
-  "keyWidth": <integer in [1,32]>   // optional, default = 10
-}
-\end{verbatim}
-    \item \textbf{Behavior}: insert keys in form \texttt{k-\{zeroPadded(i)\}} for \texttt{i in [from,to]} in one server-side loop, then persist once.
-    \item \textbf{Response}: \texttt{OK inserted=<n>}.
-    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} does not exist, \texttt{400} for invalid range/size.
 \end{itemize}
 
 \texttt{POST /rangelh/add}
@@ -126,9 +106,10 @@ Across all API groups, the process uses standard HTTP status semantics: \texttt{
 \subsection{Class Diagram}
 Figure~\ref{fig:class-diagram-bf-process-impl} presents the implementation-oriented class diagram of \texttt{BloomFilterProcess}. The diagram highlights the main collaboration flow from HTTP handling to indexing and persistence modules.
 
+
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.8\linewidth]{library-design/Class Diagram - Bloom Filter Process.png}
-    \caption{Class diagram -- BloomFilterProcess implementation}
+    \includegraphics[width=1\linewidth]{implementation/classdiagram-.png}
+    \caption{Class diagram -- BloomFilterProcess}
     \label{fig:class-diagram-bf-process-impl}
 \end{figure}

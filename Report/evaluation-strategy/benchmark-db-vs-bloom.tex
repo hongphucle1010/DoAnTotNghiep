@@ -1,0 +1,43 @@
+\section{Benchmark I: Query Benchmark (DB vs Bloom-assisted)}
+This benchmark compares two execution modes:
+\begin{itemize}
+    \item \textbf{DB-only baseline}: every query is executed directly against PostgreSQL.
+    \item \textbf{Bloom-assisted mode}: query first calls \texttt{mightContain}; DB is queried only when Bloom returns \texttt{true}.
+\end{itemize}
+
+The workload is mixed with approximately $50\%$ positive queries (keys exist) and $50\%$ negative queries (keys do not exist). Reported metrics include elapsed time, throughput, database query reduction rate, observed Bloom false-positive rate, and end-to-end correctness.
+
+Configuration:
+\begin{itemize}
+    \item Dataset size: $N = 100{,}000$
+    \item Query count: $Q = 5{,}000$
+    \item Simulated DB latency levels: $5$, $10$, $20$, and $40$ ms per DB round-trip
+    \item Simulated Bloom RPC latency: $0$ ms
+\end{itemize}
+
+Benchmark host configuration:
+\begin{itemize}
+    \item OS: Ubuntu 24.04.4 LTS (Linux kernel 6.17.0-23-generic, x86\_64)
+    \item CPU: AMD Ryzen 5 5600H (6 physical cores / 12 threads, max 4.28 GHz)
+    \item Memory: 14 GiB RAM
+    \item Storage devices: NVMe SSD (238.5 GiB and 476.9 GiB) and HDD (465.8 GiB)
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{DB latency} & \textbf{DB-only (ms)} & \textbf{Bloom-assisted (ms)} & \textbf{Speedup} & \textbf{DB reduction} \\ \midrule
+5 ms & 27928.20 & 120773.07 & $0.23\times$ & $49.34\%$ \\
+10 ms & 53440.58 & 133525.30 & $0.40\times$ & $49.34\%$ \\
+20 ms & 103794.87 & 158651.51 & $0.65\times$ & $49.34\%$ \\
+40 ms & 204147.74 & 106581.63 & $1.92\times$ & $49.34\%$ \\ \bottomrule
+\end{tabular}
+\caption{Query benchmark across simulated DB latency levels ($N=100{,}000$, $Q=5{,}000$)}
+\label{tab:query_benchmark_latency_sweep}
+\end{table}
+
+\subsection{Discussion}
+The query benchmark shows that Bloom-assisted filtering consistently reduces direct DB accesses by approximately $49.34\%$, while maintaining a low observed false-positive rate of $1.32\%$ on negative queries. This indicates stable filtering behavior across all tested latency levels.
+
+At the same time, end-to-end gain is strongly latency-dependent. For low DB latency ($5$--$20$ ms), the additional IPC and Bloom-check overhead is larger than the saved DB time, so assisted mode is slower than DB-only execution. When DB latency reaches $40$ ms, the avoided DB round-trips dominate and the assisted mode becomes beneficial, achieving $1.92\times$ speedup.

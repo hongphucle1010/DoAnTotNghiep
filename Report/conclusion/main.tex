@@ -1,35 +1,32 @@
 \chapter{Conclusion}
-\section{Summary}
-Bloom Filters and their extensions are well-known probabilistic data structures that offer space-efficient membership testing and fast query processing. These characteristics make them particularly suitable for modern backend systems, where reducing unnecessary database access can significantly improve overall system performance.\\
+\section{Achieved Results}
+This thesis has been completed at the implementation and evaluation stage. The proposed architecture was realized through three decoupled components: \texttt{BloomFilterProcess} as the runtime engine, \texttt{BloomFilterDriver} as the integration layer, and \texttt{BloomFilterApplication} as the service-side usage example. This separation validates that Bloom-based acceleration can be integrated without modifying the internals of the underlying database engine.\\
 
-This project investigated the application of Bloom Filters as an auxiliary indexing layer to enhance database query processing without modifying the underlying database engine. A key contribution of this work lies in the architectural design, which separates the backend application from the Bloom Filter logic through an independent process and a well-defined driver interface. This design ensures modularity, extensibility, and ease of integration into existing systems.\\
+The implemented system supports pruning with Bloom Filter and RangeLH indexing operations through a consistent API surface. Functional verification via system tests confirms correct behavior for insertion, deletion, membership checks, point-query-related flows, and range-oriented scenarios.\\
 
-The proposed system supports both membership-based pruning using Core Bloom Filters and range-oriented query acceleration through the integration of Range Linear Hashing. By combining these mechanisms, the library enables efficient handling of common backend operations such as existence checks, point queries, and aggregate calculations. \\
+Quantitative evaluation further provides practical evidence. In the benchmark, Bloom-assisted execution reduced direct DB lookups. End-to-end gain is clearly latency-dependent: the assisted path is beneficial when database access cost is high, but can lose advantage in low-latency DB settings due to IPC and filtering overhead. IPC benchmarking also indicates low local communication latency, providing a baseline for understanding this trade-off.
 
-Evaluation scenarios demonstrate that the system behaves correctly across all supported use cases, including insertions, deletions, membership checks, and range-based queries. While the evaluation primarily focuses on functional correctness and architectural validation, it provides sufficient evidence that the proposed approach is practical and implementable.\\
+\section{Contributions of the Proposed Solution}
+The first contribution is a practical architecture for deploying Bloom-based query acceleration as an external subsystem, preserving modularity and portability across backend applications.\\
 
-Despite these contributions, certain limitations remain. The current evaluation does not include large-scale performance benchmarking, and the workloads used are limited in size and complexity. Additionally, the system focuses on a predefined set of query patterns and does not yet explore deeper integration with database query optimizers.
+The second contribution is the implementation of an end-to-end working stack (process, driver, and application integration path), rather than an isolated algorithmic prototype. This includes usable interfaces for routine operations and integration-oriented behavior.\\
+
+The third contribution is empirical guidance on operational boundaries of the approach. The thesis does not only report that DB pruning is possible; it also identifies when the approach produces net speedup and when overhead can dominate, which is important for real deployment decisions.
+
+\section{Current Limitations}
+Although the solution is fully implemented and tested, several limitations remain. First, the reported benchmark matrix is still limited to selected workloads and latency settings; broader production-like traffic patterns have not yet been exhaustively covered.\\
+
+Second, the current architecture uses an HTTP-based IPC path, which introduces per-request overhead that can reduce benefit in low-latency DB environments. This trade-off is now measured, but not yet optimized away.\\
+
+Third, RangeLH evaluation and Bloom-assisted query evaluation are presented in separate benchmark tracks; a unified large-scale experiment that jointly stresses both dimensions under one scenario is still missing.\\
+
+Finally, the current system has not yet integrated adaptive runtime policies (for example, dynamic enable/disable or auto-tuning based on observed latency and hit patterns), so configuration remains largely static.
+
 \section{Future Work}
-Building upon the foundation established in this project, several promising directions for future work can be identified.\\
+Future work should prioritize communication-path optimization by evaluating alternative IPC mechanisms beyond HTTP, such as gRPC, Unix domain sockets, or shared-memory-assisted channels where appropriate. A comparative IPC study can directly reduce per-query overhead and shift the speedup crossover point toward lower DB latency environments.\\
 
-One important extension is the comprehensive evaluation of system performance under diverse workloads. This includes measuring query latency, throughput, memory usage, and false positive impact across different Bloom Filter configurations and dataset sizes. Such evaluation would provide quantitative insights into the effectiveness of the proposed approach in real-world scenarios.\\
+Another direction is a broader benchmark campaign with richer workload diversity, including skewed key distributions, changing read/write ratios, and longer-running stability tests. This would improve external validity for production deployment.\\
 
-Another direction involves enhancing the adaptability of the Bloom Filter layer. Techniques such as dynamic resizing, adaptive parameter tuning, and workload-aware configuration could be explored to improve efficiency under changing data distributions and access patterns.\\
+Adaptive Bloom management is also a strong extension path. Dynamic resizing, workload-aware parameter tuning, and policy-driven activation can help maintain benefit under evolving data characteristics.\\
 
-Further development of the Range Linear Hashing component is also a promising avenue. Supporting more complex range predicates, multi-dimensional indexing, and additional aggregate functions would broaden the applicability of the system to more advanced analytical queries.\\
-
-Finally, future work may investigate closer cooperation between the Bloom Filter layer and database query planners, while preserving the non-intrusive design philosophy. Such integration could enable more intelligent query optimization decisions without sacrificing portability or system independence.\\
-
-Figure~\ref{fig:timeline} gives the Gantt chart that illustrates the timeline of the project, showcasing the progression of tasks from inception to completion. The timeline is divided into distinct phases, each aligned with the objectives of the thesis.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=1\linewidth]{conclusion/timeline.png}
-    \caption{Timeline for the whole project development}
-    \label{fig:timeline}
-\end{figure}
-
-
-In summary, this project establishes an architectural foundation for Bloom Filter--based query acceleration. The proposed design demonstrates clear potential for extension and optimization, offering a pathway toward more efficient and scalable query processing systems.
-
-
+For the RangeLH component, future work should evaluate more complex range predicates and tighter integration with aggregate execution paths. In parallel, interaction with query planning layers can be explored to decide automatically when Bloom-assisted execution should be selected.

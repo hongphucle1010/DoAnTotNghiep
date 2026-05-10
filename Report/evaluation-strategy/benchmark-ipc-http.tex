@@ -1,0 +1,39 @@
+\section{Benchmark II: IPC/HTTP Latency Benchmark}
+This benchmark measures request round-trip latency of the process communication path. Reported metrics include RTT min/mean/max, percentile RTT (P50/P95/P99), and approximate throughput in requests per second.
+
+Configuration:
+\begin{itemize}
+    \item Endpoint: \texttt{/bloom/bench/ping}
+    \item Measured requests: $10{,}000$
+    \item Warmup requests: $100$
+\end{itemize}
+
+Benchmark host configuration:
+\begin{itemize}
+    \item OS: Ubuntu 24.04.4 LTS (Linux kernel 6.17.0-23-generic, x86\_64)
+    \item CPU: AMD Ryzen 5 5600H (6 physical cores / 12 threads, max 4.28 GHz)
+    \item Memory: 14 GiB RAM
+    \item Storage devices: NVMe SSD (238.5 GiB and 476.9 GiB) and HDD (465.8 GiB)
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Metric} & \textbf{Value} \\ \midrule
+Min RTT (ms) & 0.132 \\
+Mean RTT (ms) & 0.396 \\
+P50 RTT (ms) & 0.374 \\
+P95 RTT (ms) & 0.654 \\
+P99 RTT (ms) & 0.872 \\
+Max RTT (ms) & 4.345 \\
+Approx. throughput (req/s) & 2522.81 \\ \bottomrule
+\end{tabular}
+\caption{Latest IPC/HTTP latency benchmark result}
+\label{tab:ipc_latency_latest}
+\end{table}
+
+\subsection{Discussion}
+The IPC measurements indicate low local communication overhead, with sub-millisecond central tendency (mean RTT $=0.396$ ms, P95 RTT $=0.654$ ms). This confirms that the process boundary itself is lightweight in a loopback setup.
+
+However, because this overhead is paid repeatedly per request, it still contributes materially to total time at high query volumes. Therefore, IPC cost should be interpreted together with DB round-trip cost when deciding whether Bloom-assisted execution will produce net speedup.
