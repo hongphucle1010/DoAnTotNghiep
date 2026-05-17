@@ -73,6 +73,42 @@ The process exposes the following endpoints:
 }
 \end{verbatim}
     \item \textbf{Response}: \texttt{OK} when the key is inserted into the RangeLH-backed storage context.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} has no created RangeLH context yet.
+\end{itemize}
+
+\texttt{POST /rangelh/create}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "masterInitNumBucket": <positive integer>,
+  "masterSplitPolicy": <number in (0,1)>,
+  "expectedNItems": <positive integer>,
+  "fpProbBloomRF": <number in (0,1)>,
+  "deltaBloomRF": <integer in [1,31]>,
+  "keyLength": <integer in [1,64]>,
+  "maxBytesString": <integer in [1,8]>,
+  "floatScale": <positive integer>
+}
+\end{verbatim}
+    \item \textbf{Behavior}: explicitly creates a RangeLH namespace with provided configuration.
+    \item \textbf{Response}: \texttt{OK} on success.
+    \item \textbf{Error cases}: \texttt{400} for invalid config or duplicated namespace in current process.
+\end{itemize}
+
+\texttt{POST /rangelh/add-bulk}
+\begin{itemize}
+    \item \textbf{Request}: JSON payload
+\begin{verbatim}
+{
+  "bfName": "<string>",
+  "keys": ["<string>", "..."]
+}
+\end{verbatim}
+    \item \textbf{Behavior}: adds many keys into one RangeLH namespace in a single HTTP call.
+    \item \textbf{Response}: \texttt{OK inserted=<n>} where \texttt{n} is number of keys.
+    \item \textbf{Error cases}: \texttt{400} for invalid payload, \texttt{404} if RangeLH namespace does not exist.
 \end{itemize}
 
 \texttt{POST /rangelh/remove}
@@ -85,24 +121,28 @@ The process exposes the following endpoints:
 }
 \end{verbatim}
     \item \textbf{Response}: \texttt{OK} when the key is removed from the RangeLH-backed storage context.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} has no created RangeLH context yet.
 \end{itemize}
 
 \texttt{GET /rangelh/point-query}
 \begin{itemize}
     \item \textbf{Request}: query parameters \texttt{bfName:<string>} and \texttt{key:<string>}.
     \item \textbf{Response}: a comma-separated key list (possibly empty), representing records matched by exact key.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} has no created RangeLH context yet.
 \end{itemize}
 
 \texttt{GET /rangelh/range-query}
 \begin{itemize}
     \item \textbf{Request}: query parameters \texttt{bfName:<string>}, \texttt{from:<string>}, and \texttt{to:<string>}.
     \item \textbf{Response}: a comma-separated key list (possibly empty), representing records in the requested interval.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} has no created RangeLH context yet.
 \end{itemize}
 
 \texttt{GET /rangelh/aggregate}
 \begin{itemize}
     \item \textbf{Request}: query parameters \texttt{bfName:<string>}, \texttt{from:<string>}, \texttt{to:<string>}, and \texttt{op:<sum|avg|min|max|count>}.
     \item \textbf{Response}: a numeric aggregate value returned as plain text.
+    \item \textbf{Error cases}: \texttt{404} if \texttt{bfName} has no created RangeLH context yet.
     \item \textbf{Semantics}:
     \begin{itemize}
         \item \texttt{count} returns number of matched keys in the requested interval.
@@ -110,7 +150,7 @@ The process exposes the following endpoints:
     \end{itemize}
 \end{itemize}
 
-Across all API groups, the process uses standard HTTP status semantics: \texttt{200} for successful handling, \texttt{400} for invalid or missing input, \texttt{404} for unknown Bloom namespace in Bloom operations, and \texttt{500} for internal processing errors.
+Across all API groups, the process uses standard HTTP status semantics: \texttt{200} for successful handling, \texttt{400} for invalid or missing input, \texttt{404} for unknown namespace (Bloom or RangeLH) before explicit creation, and \texttt{500} for internal processing errors.
 
 \subsection{Class Diagram}
 Figure~\ref{fig:class-diagram-bf-process-impl} presents the implementation-oriented class diagram of \texttt{BloomFilterProcess}. The diagram highlights the main collaboration flow from HTTP handling to indexing and persistence modules.

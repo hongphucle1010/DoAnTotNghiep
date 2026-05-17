@@ -1,5 +1,5 @@
 \section{System Testing}
-System testing is used to validate functional correctness before interpreting benchmark numbers. The current system-testing scope contains \textbf{30 test cases} in total.
+System testing is used to validate functional correctness before interpreting benchmark numbers. The current system-testing scope contains \textbf{32 test cases} in total.
 \subsection{Testing Criteria, Technique, and Case Count}
 \begin{table}[H]
 \centering
@@ -7,7 +7,7 @@ System testing is used to validate functional correctness before interpreting be
 \toprule
 \textbf{Criterion} & \textbf{Technique} & \textbf{Focus} & \textbf{\#Cases} \\ \midrule
 Bloom namespace lifecycle and membership correctness & Scenario-based + EP & Create, add, query, remove behavior & 6 \\
-Range and aggregate correctness & Scenario-based + EP & add/remove, point query, range query, aggregate (sum/avg/min/max/count), namespace isolation & 9 \\
+Range and aggregate correctness & Scenario-based + EP & create-range, add/remove, point query, range query, aggregate (sum/avg/min/max/count), namespace isolation, bulk add & 11 \\
 Input boundary and configuration validation & BVA + EP & expectedValues, probability, counterBits, create uniqueness, aggregate op validation & 8 \\
 Transport/protocol robustness & Error guessing + robustness testing & timeout, HTTP non-2xx, unreachable process, response-parse failures, URL encoding, contract checks & 7 \\
 \bottomrule
@@ -64,5 +64,7 @@ ST-27 & Bench sequential load endpoint contract & \steps{1) Call benchLoadSequen
 ST-28 & Counting Bloom create payload contract & \steps{1) Create namespace with bloomType=counting and counterBits.\\2) Inspect request body.} & Counting-specific fields are serialized correctly \\
 ST-29 & Standard Bloom create payload contract & \steps{1) Create namespace with default bloomType.\\2) Inspect request body.} & Default standard payload is serialized correctly \\
 ST-30 & Process restart namespace requirement & \steps{1) Create and use namespace.\\2) Restart process.\\3) Retry operation without re-create.\\4) Re-create and retry.} & Namespace must be explicitly re-created after restart \\
+ST-31 & Range create is required before range operations & \steps{1) Skip range create.\\2) Call range add/query/aggregate.\\3) Observe status.} & Process returns not-found path until range namespace is created \\
+ST-32 & Range bulk-add payload contract & \steps{1) Call addRangeBulk via driver.\\2) Inspect endpoint and JSON payload.} & Driver sends \texttt{/rangelh/add-bulk} with expected payload shape \\
 \end{longtable}
 \endgroup

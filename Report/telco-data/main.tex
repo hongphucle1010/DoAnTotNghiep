@@ -24,7 +24,7 @@ The dataset consists of several key attributes:
     \item Service Type (Dịch vụ): A short categorical code representing the type of services provided for customers.
 \end{itemize}
 
-\section{Real-World Library Usecases }
+\section{Library Usecases }
 \subsection{Use Case 1: High-Throughput Membership Validation}
 \textbf{Goal:} Answer point queries to verify billing existence without querying the database disk.\\
 
@@ -50,6 +50,33 @@ In the telecommunications industry, data access patterns are not uniform. To be 
     \item \textbf{Bypassing the Connection Pool:} By answering the query at the application layer, the library prevent the applications from exhausting the Database Connection Pool, which is a common cause of system crashes during peak loads.
     \item \textbf{Memory Efficiency:} Storing all "Mã thanh toán" strings in a cache would require Gigabytes of RAM. Meanwhile, our library uses Bloom Filters that allows we to store millions of transaction in just a few Megabytes.
 \end{itemize}
+
+\textbf{Demo Results}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{telco-data/images/BloomFilterSkip.jpg} % Replace with your filename
+    \caption{The query without using Bloom Filter}
+    \label{fig:BloomFilterSkip}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\textwidth]{telco-data/images/BloomFIlterCheck.jpg} % Replace with your filename
+    \caption{The query using Bloom Filter}
+    \label{fig:BloomFilterCheck}
+\end{figure}
+
+Based on the results of figure \ref{fig:BloomFilterSkip} and figure \ref{fig:BloomFilterSkip}, we can see that the time of direct query on PostgreSQL is shorter than the time of a query leveraging Bloom Filter in the library, which are 23.861 ms and 29.776 ms correspondingly. This observation can be explained that the query takes extra time on the Bloom Filter existence check before continuing to ask the database.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{telco-data/images/Non-ExistQuery.jpg} % Replace with your filename
+    \caption{The non-existed element queries}
+    \label{fig:Non-ExistQuery}
+\end{figure}
+
+However, in case of both type of queries cannot find the desired element as in the figure \ref{fig:Non-ExistQuery}, the query using Bloom Filter has significant shorter time compared to another one. The total request times are 9.002 ms and 22.069 ms correspondingly. It can be explained that when the query checks the existence of an element with Bloom Filter and the result is 'not found', it returns immediately 'not found' result back to user without calling to database, which reduce a lot of execution time.
 
 \subsection{Use Case 2: Instant Aggregation Queries}
 \textbf{Goals:} Answer aggregate queries (SUM, MAX, MIN, COUNT) for specific unit ranges without accessing to the database.\\

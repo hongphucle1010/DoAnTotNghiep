@@ -109,6 +109,19 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
 
     const driver = new BloomFilterDriver({ baseUrl });
     await driver.createBloom({ bfName: "orders", expectedValues: 4096 });
+    await driver.createRange({
+      bfName: "orders",
+      config: {
+        masterInitNumBucket: 16,
+        masterSplitPolicy: 0.75,
+        expectedNItems: 4096,
+        fpProbBloomRF: 0.01,
+        deltaBloomRF: 4,
+        keyLength: 64,
+        maxBytesString: 8,
+        floatScale: 1000,
+      },
+    });
     await driver.add({ bfName: "orders", data: "A001" });
     const contains = await driver.mightContain({
       bfName: "orders",
@@ -147,39 +160,46 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
 
     expect(requests[1]).toMatchObject({
       method: "POST",
-      url: "/bloom/add",
+      url: "/rangelh/create",
     });
     expect(JSON.parse(requests[1].body)).toEqual({
+      bfName: "orders",
+      masterInitNumBucket: 16,
+      masterSplitPolicy: 0.75,
+      expectedNItems: 4096,
+      fpProbBloomRF: 0.01,
+      deltaBloomRF: 4,
+      keyLength: 64,
+      maxBytesString: 8,
+      floatScale: 1000,
+    });
+
+    expect(requests[2]).toMatchObject({
+      method: "POST",
+      url: "/bloom/add",
+    });
+    expect(JSON.parse(requests[2].body)).toEqual({
       bfName: "orders",
       data: "A001",
     });
 
-    expect(requests[2]).toMatchObject({
+    expect(requests[3]).toMatchObject({
       method: "GET",
       url: "/bloom/might-contain?bfName=orders&data=A001",
     });
 
-    expect(requests[3]).toMatchObject({
+    expect(requests[4]).toMatchObject({
       method: "POST",
       url: "/bloom/remove",
     });
-    expect(JSON.parse(requests[3].body)).toEqual({
+    expect(JSON.parse(requests[4].body)).toEqual({
       bfName: "orders",
       data: "A001",
     });
 
-    expect(requests[4]).toMatchObject({
-      method: "POST",
-      url: "/rangelh/add",
-    });
-    expect(JSON.parse(requests[4].body)).toEqual({
-      bfName: "orders",
-      key: "10",
-    });
-
     expect(requests[5]).toMatchObject({
       method: "POST",
-      url: "/rangelh/remove",
+      url: "/rangelh/add",
     });
     expect(JSON.parse(requests[5].body)).toEqual({
       bfName: "orders",
@@ -187,15 +207,24 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
 
     expect(requests[6]).toMatchObject({
-      method: "GET",
-      url: "/rangelh/point-query?bfName=orders&key=10",
+      method: "POST",
+      url: "/rangelh/remove",
+    });
+    expect(JSON.parse(requests[6].body)).toEqual({
+      bfName: "orders",
+      key: "10",
     });
 
     expect(requests[7]).toMatchObject({
       method: "GET",
+      url: "/rangelh/point-query?bfName=orders&key=10",
+    });
+
+    expect(requests[8]).toMatchObject({
+      method: "GET",
       url: "/rangelh/range-query?bfName=orders&from=01&to=10",
     });
-    expect(requests[8]).toMatchObject({
+    expect(requests[9]).toMatchObject({
       method: "GET",
       url: "/rangelh/aggregate?bfName=orders&from=01&to=10&op=max",
     });
@@ -405,6 +434,25 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       from: 1,
       to: 100,
       keyWidth: 10,
+    });
+  });
+
+  it("sends range bulk add payload to process endpoint", async () => {
+    await startServer(() => ({ body: "OK inserted=3" }));
+    const driver = new BloomFilterDriver({ baseUrl });
+    await driver.addRangeBulk({
+      bfName: "orders",
+      keys: ["100", "200", "300"],
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      method: "POST",
+      url: "/rangelh/add-bulk",
+    });
+    expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      keys: ["100", "200", "300"],
     });
   });
 });

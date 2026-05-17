@@ -1,32 +1,36 @@
 \chapter{Conclusion}
 \section{Achieved Results}
-This thesis has been completed at the implementation and evaluation stage. The proposed architecture was realized through three decoupled components: \texttt{BloomFilterProcess} as the runtime engine, \texttt{BloomFilterDriver} as the integration layer, and \texttt{BloomFilterApplication} as the service-side usage example. This separation validates that Bloom-based acceleration can be integrated without modifying the internals of the underlying database engine.\\
+This thesis has been completed from design to implementation and experimental validation. The proposed architecture is realized through three decoupled components: \texttt{BloomFilterProcess} as the runtime engine, \texttt{BloomFilterDriver} as the integration layer, and \texttt{BloomFilterApplication} as a practical service-side usage example. This separation confirms that Bloom-based acceleration can be introduced without changing database internals.\\
 
-The implemented system supports pruning with Bloom Filter and RangeLH indexing operations through a consistent API surface. Functional verification via system tests confirms correct behavior for insertion, deletion, membership checks, point-query-related flows, and range-oriented scenarios.\\
+The implemented stack provides a consistent API for both Bloom-based membership pruning and RangeLH-based range aggregation support. System testing verifies correctness of insertion, deletion, membership checks, point-query workflows, and range-related operations.\\
 
-Quantitative evaluation further provides practical evidence. In the benchmark, Bloom-assisted execution reduced direct DB lookups. End-to-end gain is clearly latency-dependent: the assisted path is beneficial when database access cost is high, but can lose advantage in low-latency DB settings due to IPC and filtering overhead. IPC benchmarking also indicates low local communication latency, providing a baseline for understanding this trade-off.
+Benchmarking results provide quantitative evidence for practical operation. Bloom-assisted execution consistently reduces the number of direct database lookups (around half of requests are pruned in the tested settings). End-to-end speedup is latency-dependent: the assisted path shows clear benefit when DB latency is high enough to amortize IPC and filter-check overhead, reaching a peak gain of approximately $1.92\times$ at $40$ ms simulated DB latency. IPC benchmarking also reports low local communication latency, which helps explain the observed crossover behavior.\\
+
+In addition, the telecommunications dataset chapter demonstrates that the solution is applicable to realistic business scenarios, including invalid-ID rejection for billing lookups and in-memory support for selected aggregate analytics.
 
 \section{Contributions of the Proposed Solution}
-The first contribution is a practical architecture for deploying Bloom-based query acceleration as an external subsystem, preserving modularity and portability across backend applications.\\
+The first contribution is a practical and modular system design. Bloom-based query acceleration is deployed as a separate subsystem, so backend services can use it without changing their internal database logic.\\
 
-The second contribution is the implementation of an end-to-end working stack (process, driver, and application integration path), rather than an isolated algorithmic prototype. This includes usable interfaces for routine operations and integration-oriented behavior.\\
+The second contribution is a full working implementation. Instead of only presenting an idea, this thesis builds and validates the complete process--driver--application pipeline with interfaces that can be used in real integration.\\
 
-The third contribution is empirical guidance on operational boundaries of the approach. The thesis does not only report that DB pruning is possible; it also identifies when the approach produces net speedup and when overhead can dominate, which is important for real deployment decisions.
+The third contribution is the use of RangeLH for range-related analytics, so the solution supports not only point membership checks but also a wider class of query patterns.\\
+
+The fourth contribution is practical deployment guidance from experiments. The thesis measures both the benefit of database pruning and the added overhead, helping developers decide when Bloom-assisted execution should be turned on.
 
 \section{Current Limitations}
-Although the solution is fully implemented and tested, several limitations remain. First, the reported benchmark matrix is still limited to selected workloads and latency settings; broader production-like traffic patterns have not yet been exhaustively covered.\\
+Although the solution is implemented and evaluated, several limitations remain. First, the current benchmark matrix still covers selected latency settings and workload profiles; broader production-like traffic patterns need deeper validation.\\
 
-Second, the current architecture uses an HTTP-based IPC path, which introduces per-request overhead that can reduce benefit in low-latency DB environments. This trade-off is now measured, but not yet optimized away.\\
+Second, the architecture currently relies on HTTP-based IPC, which introduces per-request overhead and reduces advantage in low-latency DB environments.\\
 
-Third, RangeLH evaluation and Bloom-assisted query evaluation are presented in separate benchmark tracks; a unified large-scale experiment that jointly stresses both dimensions under one scenario is still missing.\\
+Third, Bloom-assisted query evaluation and RangeLH comparative analysis are presented in separate benchmark tracks; a unified large-scale scenario covering both dimensions simultaneously is still missing.\\
 
-Finally, the current system has not yet integrated adaptive runtime policies (for example, dynamic enable/disable or auto-tuning based on observed latency and hit patterns), so configuration remains largely static.
+Finally, runtime policies are mostly static. The system does not yet include adaptive control for automatic activation, deactivation, or parameter tuning based on live workload behavior.
 
 \section{Future Work}
-Future work should prioritize communication-path optimization by evaluating alternative IPC mechanisms beyond HTTP, such as gRPC, Unix domain sockets, or shared-memory-assisted channels where appropriate. A comparative IPC study can directly reduce per-query overhead and shift the speedup crossover point toward lower DB latency environments.\\
+Future work should first optimize the communication path by evaluating alternatives to HTTP IPC, such as gRPC, Unix domain sockets, or shared-memory-assisted mechanisms where appropriate. Reducing IPC overhead can move the speedup crossover point toward lower DB latency scenarios.\\
 
-Another direction is a broader benchmark campaign with richer workload diversity, including skewed key distributions, changing read/write ratios, and longer-running stability tests. This would improve external validity for production deployment.\\
+Another important direction is a broader benchmark campaign with richer workload diversity, including skewed key distributions, varying read/write ratios, and long-running stability tests.\\
 
-Adaptive Bloom management is also a strong extension path. Dynamic resizing, workload-aware parameter tuning, and policy-driven activation can help maintain benefit under evolving data characteristics.\\
+Adaptive Bloom management is also a promising extension. Dynamic resizing, workload-aware parameter tuning, and policy-driven activation can improve robustness under evolving data streams.\\
 
-For the RangeLH component, future work should evaluate more complex range predicates and tighter integration with aggregate execution paths. In parallel, interaction with query planning layers can be explored to decide automatically when Bloom-assisted execution should be selected.
+For RangeLH, future work should evaluate more complex range predicates and tighter integration with aggregate execution paths in real service settings. In parallel, interaction with query planning layers can be explored to automatically decide when Bloom-assisted or RangeLH-assisted execution should be selected.
