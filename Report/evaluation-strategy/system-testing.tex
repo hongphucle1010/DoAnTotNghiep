@@ -41,7 +41,7 @@ ST-04 & Duplicate create rejection & \steps{1) Create namespace.\\2) Create same
 ST-05 & Optional probability config & \steps{1) Create namespace with falsePositiveProbability.\\2) Add value.\\3) Query membership.} & Configuration accepted and operations succeed \\
 ST-06 & Large expectedValues behavior & \steps{1) Create namespace with expectedValues $\approx 1{,}000{,}000$.\\2) Add value.\\3) Query membership.} & Namespace remains operational \\
 ST-07 & Range add and query correctness & \steps{1) Add three range keys.\\2) Run point query.\\3) Run range query.} & Returned keys match inserted set \\
-ST-08 & Numeric aggregate correctness & \steps{1) Add numeric-string keys (e.g., ``10'', ``20'').\\2) Run max/min/sum/count aggregate.} & Aggregate values match expected numeric results \\
+ST-08 & Numeric aggregate correctness & \steps{1) Add numeric keys (e.g., $10$, $20$).\\2) Run max/min/sum/count aggregate.} & Aggregate values match expected numeric results \\
 ST-09 & Query outside key space & \steps{1) Insert bounded keys.\\2) Query point outside space.\\3) Query range outside interval.} & pointQuery/rangeQuery return empty list \\
 ST-10 & Range state after restart & \steps{1) Add range item.\\2) Restart process.\\3) Query same key again.} & In-memory range index is reset \\
 ST-11 & Quick succession operations & \steps{1) Send multiple parallel addRange requests.\\2) Send pointQuery for each key.} & Each key returns its expected key entry \\
@@ -58,7 +58,7 @@ ST-21 & Non-2xx response handling & \steps{1) Mock process returns HTTP 500.\\2)
 ST-22 & Timeout handling & \steps{1) Mock delayed process response.\\2) Set short timeout.\\3) Trigger request.} & Timeout surfaced as BloomDriverError \\
 ST-23 & Unreachable process handling & \steps{1) Configure driver to closed port.\\2) Send request.} & BloomDriverError is returned \\
 ST-24 & Invalid aggregate numeric parsing & \steps{1) Mock aggregate response with non-numeric text.\\2) Trigger aggregate API via driver.} & Driver rejects malformed numeric response \\
-ST-25 & URL encoding robustness & \steps{1) Prepare special characters in bfName/data/from/to.\\2) Send GET requests.} & Request encoding remains correct and decodable \\
+ST-25 & URL encoding robustness & \steps{1) Prepare special characters in bfName/data.\\2) Send GET requests.} & Request encoding remains correct and decodable \\
 ST-26 & End-to-end request contract & \steps{1) Execute bloom+range flow with mocked process.\\2) Inspect requests.} & Method, endpoint, and payload shape match contract \\
 ST-27 & Bench sequential load endpoint contract & \steps{1) Call benchLoadSequentialKeys via driver.\\2) Inspect HTTP endpoint and payload.} & Endpoint and payload shape match process contract \\
 ST-28 & Counting Bloom create payload contract & \steps{1) Create namespace with bloomType=counting and counterBits.\\2) Inspect request body.} & Counting-specific fields are serialized correctly \\

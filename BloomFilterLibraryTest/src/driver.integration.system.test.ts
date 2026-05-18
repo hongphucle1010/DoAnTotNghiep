@@ -128,18 +128,18 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       data: "A001",
     });
     await driver.remove({ bfName: "orders", data: "A001" });
-    await driver.addRange({ bfName: "orders", key: "10" });
-    await driver.removeRange({ bfName: "orders", key: "10" });
-    const point = await driver.pointQuery({ bfName: "orders", key: "10" });
+    await driver.addRange({ bfName: "orders", key: 10 });
+    await driver.removeRange({ bfName: "orders", key: 10 });
+    const point = await driver.pointQuery({ bfName: "orders", key: 10 });
     const range = await driver.rangeQuery({
       bfName: "orders",
-      from: "01",
-      to: "10",
+      from: 1,
+      to: 10,
     });
     const aggregate = await driver.aggregate({
       bfName: "orders",
-      from: "01",
-      to: "10",
+      from: 1,
+      to: 10,
       op: "max",
     });
 
@@ -203,7 +203,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
     expect(JSON.parse(requests[5].body)).toEqual({
       bfName: "orders",
-      key: "10",
+      key: 10,
     });
 
     expect(requests[6]).toMatchObject({
@@ -212,7 +212,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
     expect(JSON.parse(requests[6].body)).toEqual({
       bfName: "orders",
-      key: "10",
+      key: 10,
     });
 
     expect(requests[7]).toMatchObject({
@@ -222,11 +222,11 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
 
     expect(requests[8]).toMatchObject({
       method: "GET",
-      url: "/rangelh/range-query?bfName=orders&from=01&to=10",
+      url: "/rangelh/range-query?bfName=orders&from=1&to=10",
     });
     expect(requests[9]).toMatchObject({
       method: "GET",
-      url: "/rangelh/aggregate?bfName=orders&from=01&to=10&op=max",
+      url: "/rangelh/aggregate?bfName=orders&from=1&to=10&op=max",
     });
   });
 
@@ -342,8 +342,8 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     await expect(
       driver.aggregate({
         bfName: "orders",
-        from: "1",
-        to: "2",
+        from: 1,
+        to: 2,
         op: "invalid-op" as unknown as "sum",
       }),
     ).rejects.toMatchObject({ name: "BloomDriverError" });
@@ -368,8 +368,8 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     const driver = new BloomFilterDriver({ baseUrl });
     const bfName = "orders/special";
     const data = "x y+z/1=?";
-    const from = "a b";
-    const to = "z+/=?";
+    const from = 10;
+    const to = 20;
 
     await driver.mightContain({ bfName, data });
     const result = await driver.rangeQuery({ bfName, from, to });
@@ -381,7 +381,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
     expect(requests[1]).toMatchObject({
       method: "GET",
-      url: "/rangelh/range-query?bfName=orders%2Fspecial&from=a+b&to=z%2B%2F%3D%3F",
+      url: "/rangelh/range-query?bfName=orders%2Fspecial&from=10&to=20",
     });
   });
 
@@ -398,8 +398,8 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     await expect(
       driver.aggregate({
         bfName: "orders",
-        from: "1",
-        to: "2",
+        from: 1,
+        to: 2,
         op: "sum",
       }),
     ).rejects.toMatchObject({
@@ -442,7 +442,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     const driver = new BloomFilterDriver({ baseUrl });
     await driver.addRangeBulk({
       bfName: "orders",
-      keys: ["100", "200", "300"],
+      keys: [100, 200, 300],
     });
 
     expect(requests).toHaveLength(1);
@@ -452,7 +452,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
     expect(JSON.parse(requests[0].body)).toEqual({
       bfName: "orders",
-      keys: ["100", "200", "300"],
+      keys: [100, 200, 300],
     });
   });
 });

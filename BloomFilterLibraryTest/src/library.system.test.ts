@@ -133,16 +133,16 @@ describe("Bloom library system tests (Driver + Process)", () => {
     // 1) Skip range create.
     // 2) Call range add/query/aggregate.
     // 3) Observe status.
-    await expect(driver.addRange({ bfName, key: "100" })).rejects.toMatchObject({
+    await expect(driver.addRange({ bfName, key: 100 })).rejects.toMatchObject({
       name: "BloomDriverError",
       status: 404,
     });
-    await expect(driver.pointQuery({ bfName, key: "100" })).rejects.toMatchObject({
+    await expect(driver.pointQuery({ bfName, key: 100 })).rejects.toMatchObject({
       name: "BloomDriverError",
       status: 404,
     });
     await expect(
-      driver.aggregate({ bfName, from: "1", to: "100", op: "count" }),
+      driver.aggregate({ bfName, from: 1, to: 100, op: "count" }),
     ).rejects.toMatchObject({
       name: "BloomDriverError",
       status: 404,
@@ -152,9 +152,9 @@ describe("Bloom library system tests (Driver + Process)", () => {
   // ST-07 Range add and query correctness
   it("ST-07 Range add and query correctness", async () => {
     const bfName = createNamespace("library-range");
-    const keyA = "1";
-    const keyB = "2";
-    const keyC = "3";
+    const keyA = 1;
+    const keyB = 2;
+    const keyC = 3;
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await createRangeNamespace(bfName);
@@ -168,7 +168,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
       bfName,
       key: keyB,
     });
-    expect(pointResult).toContain(keyB);
+    expect(pointResult).toContain(keyB.toString());
 
     // 3) Run range query.
     const rangeResult = await driver.rangeQuery({
@@ -176,29 +176,29 @@ describe("Bloom library system tests (Driver + Process)", () => {
       from: keyA,
       to: keyC,
     });
-    expect(rangeResult).toEqual(expect.arrayContaining([keyA, keyB, keyC]));
+    expect(rangeResult).toEqual(expect.arrayContaining([keyA.toString(), keyB.toString(), keyC.toString()]));
   });
 
   it("ST-08 Numeric aggregate correctness", async () => {
     const bfName = createNamespace("library-range-aggregate");
     await driver.createBloom({ bfName, expectedValues: 100 });
     await createRangeNamespace(bfName, 100);
-    // 1) Add numeric-string keys (e.g., "10", "20").
-    await driver.addRange({ bfName, key: "10" });
-    await driver.addRange({ bfName, key: "20" });
+    // 1) Add numeric-string keys (e.g., 10, 20).
+    await driver.addRange({ bfName, key: 10 });
+    await driver.addRange({ bfName, key: 20 });
 
     // 2) Run max/min/sum/count aggregate.
     await expect(
-      driver.aggregate({ bfName, from: "10", to: "20", op: "max" }),
+      driver.aggregate({ bfName, from: 10, to: 20, op: "max" }),
     ).resolves.toBe(20);
     await expect(
-      driver.aggregate({ bfName, from: "10", to: "20", op: "min" }),
+      driver.aggregate({ bfName, from: 10, to: 20, op: "min" }),
     ).resolves.toBe(10);
     await expect(
-      driver.aggregate({ bfName, from: "10", to: "20", op: "sum" }),
+      driver.aggregate({ bfName, from: 10, to: 20, op: "sum" }),
     ).resolves.toBe(30);
     await expect(
-      driver.aggregate({ bfName, from: "10", to: "20", op: "count" }),
+      driver.aggregate({ bfName, from: 10, to: 20, op: "count" }),
     ).resolves.toBe(2);
   });
 
@@ -231,7 +231,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const bfName = createNamespace("special-chars");
     // 1) Prepare special characters in bfName/data/from/to.
     const value = "item with space & plus+slash/equals=ok";
-    const key = "123456789"; // Lưu ý: Key của Range bắt buộc phải là chuỗi số (uint64)
+    const key = 123456789; // Lưu ý: Key của Range bắt buộc phải là số nguyên (uint64)
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await createRangeNamespace(bfName);
@@ -244,7 +244,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
 
     await driver.addRange({ bfName, key });
     const pointResult = await driver.pointQuery({ bfName, key });
-    expect(pointResult).toContain(key);
+    expect(pointResult).toContain(key.toString());
   });
 
   it("ST-30 Process restart namespace requirement", async () => {
@@ -280,12 +280,12 @@ describe("Bloom library system tests (Driver + Process)", () => {
   // ST-10 Range state after restart
   it("ST-10 Range state after restart", async () => {
     const bfName = createNamespace("range-restart");
-    const key = `${Date.now()}`; // Đã đổi sang chuỗi số nguyên
+    const key = Date.now(); // Đã đổi sang số nguyên
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await createRangeNamespace(bfName);
     // 1) Add range item.
     await driver.addRange({ bfName, key });
-    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(key);
+    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(key.toString());
 
     // 2) Restart process.
     await restartProcess();
@@ -300,7 +300,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
   // ST-11 Quick succession operations
   it("ST-11 Quick succession operations", async () => {
     const bfName = createNamespace("quick-ops");
-    const entries = Array.from({ length: 5 }, (_, index) => `${1000 + index}`); // Chỉ tạo chuỗi số nguyên
+    const entries = Array.from({ length: 5 }, (_, index) => 1000 + index); // Chỉ tạo số nguyên
 
     await driver.createBloom({ bfName, expectedValues: 5000 });
     await createRangeNamespace(bfName);
@@ -315,13 +315,13 @@ describe("Bloom library system tests (Driver + Process)", () => {
     );
 
     results.forEach((result, index) => {
-      expect(result).toContain(entries[index]);
+      expect(result).toContain(entries[index].toString());
     });
   });
 
   // ST-12 Namespace isolation by bfName
   it("ST-12 Namespace isolation by bfName", async () => {
-    const key = `${Date.now()}`; // Đã đổi sang chuỗi số nguyên
+    const key = Date.now(); // Đã đổi sang số nguyên
     const bfA = createNamespace("namespace-a");
     const bfB = createNamespace("namespace-b");
 
@@ -339,8 +339,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const resultA = await driver.pointQuery({ bfName: bfA, key });
     const resultB = await driver.pointQuery({ bfName: bfB, key });
 
-    expect(resultA).toContain(key);
-    expect(resultB).toContain(key);
+    expect(resultA).toContain(key.toString());
+    expect(resultB).toContain(key.toString());
   });
 
   it("surfaces process HTTP errors as BloomDriverError (Invalid Payload)", async () => {
@@ -477,16 +477,16 @@ describe("Bloom library system tests (Driver + Process)", () => {
     await driver.createBloom({ bfName, expectedValues: 50 });
     await createRangeNamespace(bfName, 100);
     // 1) Insert bounded keys.
-    await driver.addRange({ bfName, key: "100" });
-    await driver.addRange({ bfName, key: "200" });
+    await driver.addRange({ bfName, key: 100 });
+    await driver.addRange({ bfName, key: 200 });
 
     // 2) Query point outside space.
-    await expect(driver.pointQuery({ bfName, key: "999" })).resolves.toEqual(
+    await expect(driver.pointQuery({ bfName, key: 999 })).resolves.toEqual(
       [],
     );
     // 3) Query range outside interval.
     await expect(
-      driver.rangeQuery({ bfName, from: "800", to: "900" }),
+      driver.rangeQuery({ bfName, from: 800, to: 900 }),
     ).resolves.toEqual([]);
   });
 
@@ -494,17 +494,17 @@ describe("Bloom library system tests (Driver + Process)", () => {
   // Mô tả: Kiểm tra việc xóa Range key không tồn tại sẽ không gây lỗi hoặc hỏng dữ liệu hiện tại
   it("handles remove of non-existing items without breaking existing data", async () => {
     const bfName = createNamespace("remove-non-existing");
-    const existingKey = "100"; // Dùng số nguyên thay vì "k-existing"
+    const existingKey = 100; // Dùng số nguyên thay vì "k-existing"
 
     await driver.createBloom({ bfName, expectedValues: 100 });
     await createRangeNamespace(bfName, 100);
     await driver.addRange({ bfName, key: existingKey });
     await expect(
-      driver.removeRange({ bfName, key: "200" }), // Dùng "200" thay vì "k-missing"
+      driver.removeRange({ bfName, key: 200 }), // Dùng 200 thay vì "k-missing"
     ).resolves.toBeUndefined();
 
     const point = await driver.pointQuery({ bfName, key: existingKey });
-    expect(point).toContain(existingKey);
+    expect(point).toContain(existingKey.toString());
   });
 
   it("ST-23 Unreachable process handling", async () => {
