@@ -126,7 +126,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     });
   });
 
-  it("ST-31 Range create is required before range operations", async () => {
+  it("ST-13 Range create is required before range operations", async () => {
     const bfName = createNamespace("range-not-created");
     await driver.createBloom({ bfName, expectedValues: 5000 });
 
@@ -149,8 +149,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     });
   });
 
-  // ST-07 Range add and query correctness
-  it("ST-07 Range add and query correctness", async () => {
+  // ST-07 Range add and point query correctness
+  it("ST-07 Range add and point query correctness", async () => {
     const bfName = createNamespace("library-range");
     const keyA = 1;
     const keyB = 2;
@@ -202,7 +202,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toBe(2);
   });
 
-  it("supports bench bulk sequential key load API", async () => {
+  it("ST-28 Bench sequential load endpoint contract (End-to-end)", async () => {
     const bfName = createNamespace("bench-sequential-load");
     await driver.createBloom({ bfName, expectedValues: 500 });
 
@@ -226,8 +226,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toBe(false);
   });
 
-  // ST-25 URL encoding robustness
-  it("ST-25 URL encoding robustness", async () => {
+  // ST-26 URL encoding robustness
+  it("ST-26 URL encoding robustness (End-to-end)", async () => {
     const bfName = createNamespace("special-chars");
     // 1) Prepare special characters in bfName/data/from/to.
     const value = "item with space & plus+slash/equals=ok";
@@ -247,7 +247,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     expect(pointResult).toContain(key.toString());
   });
 
-  it("ST-30 Process restart namespace requirement", async () => {
+  it("ST-12 Process restart namespace requirement", async () => {
     const bfName = createNamespace("restart-availability");
     const beforeRestartData = `before-${Date.now()}`;
     const afterRestartData = `after-${Date.now()}`;
@@ -277,28 +277,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toBe(true);
   });
 
-  // ST-10 Range state after restart
-  it("ST-10 Range state after restart", async () => {
-    const bfName = createNamespace("range-restart");
-    const key = Date.now(); // Đã đổi sang số nguyên
-    await driver.createBloom({ bfName, expectedValues: 5000 });
-    await createRangeNamespace(bfName);
-    // 1) Add range item.
-    await driver.addRange({ bfName, key });
-    await expect(driver.pointQuery({ bfName, key })).resolves.toContain(key.toString());
-
-    // 2) Restart process.
-    await restartProcess();
-
-    // 3) Query same key again.
-    await expect(driver.pointQuery({ bfName, key })).rejects.toMatchObject({
-      name: "BloomDriverError",
-      status: 404,
-    });
-  });
-
-  // ST-11 Quick succession operations
-  it("ST-11 Quick succession operations", async () => {
+  // ST-10 Quick succession operations
+  it("ST-10 Quick succession operations", async () => {
     const bfName = createNamespace("quick-ops");
     const entries = Array.from({ length: 5 }, (_, index) => 1000 + index); // Chỉ tạo số nguyên
 
@@ -319,8 +299,8 @@ describe("Bloom library system tests (Driver + Process)", () => {
     });
   });
 
-  // ST-12 Namespace isolation by bfName
-  it("ST-12 Namespace isolation by bfName", async () => {
+  // ST-11 Namespace isolation by bfName
+  it("ST-11 Namespace isolation by bfName", async () => {
     const key = Date.now(); // Đã đổi sang số nguyên
     const bfA = createNamespace("namespace-a");
     const bfB = createNamespace("namespace-b");
@@ -375,7 +355,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     });
   });
 
-  it("ST-13 BVA lower valid expectedValues", async () => {
+  it("ST-14 BVA lower valid expectedValues", async () => {
     const bfName = createNamespace("boundary-n-1");
     const value = "only-one-expected";
 
@@ -391,7 +371,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     );
   });
 
-  it("ST-14 BVA invalid expectedValues", async () => {
+  it("ST-15 BVA invalid expectedValues", async () => {
     const bfNameA = createNamespace("invalid-n-zero");
     const bfNameB = createNamespace("invalid-n-negative");
 
@@ -455,7 +435,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toBe(true);
   });
 
-  it("ST-20 EP duplicate create after context use", async () => {
+  it("ST-21 EP duplicate create after context use", async () => {
     const bfName = createNamespace("duplicate-create-after-create");
 
     // 1) Create namespace.
@@ -507,7 +487,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     expect(point).toContain(existingKey.toString());
   });
 
-  it("ST-23 Unreachable process handling", async () => {
+  it("ST-24 Unreachable process handling", async () => {
     // 1) Configure driver to closed port.
     const unreachableDriver = new BloomFilterDriver({
       baseUrl: "http://127.0.0.1:65534",

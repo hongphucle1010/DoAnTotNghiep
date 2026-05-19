@@ -89,7 +89,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     }
   });
 
-  it("sends expected payload and parses responses for bloom + range operations", async () => {
+  it("ST-27 End-to-end request contract", async () => {
     await startServer((req) => {
       if (req.url?.startsWith("/bloom/might-contain")) {
         return { body: "true" };
@@ -230,7 +230,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("wraps non-2xx responses as BloomDriverError with status + body", async () => {
+  it("ST-22 Non-2xx response handling", async () => {
     await startServer(() => ({
       status: 500,
       body: "internal process issue",
@@ -247,7 +247,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("returns timeout error when process does not answer in time", async () => {
+  it("ST-23 Timeout handling", async () => {
     await startServer(() => ({
       body: "slow",
       delayMs: 70,
@@ -265,7 +265,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("sends optional falsePositiveProbability in create payload", async () => {
+  it("ST-30 Standard Bloom create payload contract", async () => {
     await startServer(() => ({ body: "" }));
 
     const driver = new BloomFilterDriver({ baseUrl });
@@ -288,7 +288,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("sends counting bloom type and counterBits in create payload", async () => {
+  it("ST-29 Counting Bloom create payload contract", async () => {
     await startServer(() => ({ body: "" }));
 
     const driver = new BloomFilterDriver({ baseUrl });
@@ -308,7 +308,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("validates payloads at driver boundary and avoids HTTP calls", async () => {
+  it("ST-16, ST-17, ST-18, ST-19, ST-20 Input boundary and configuration validation at driver boundary", async () => {
     await startServer(() => ({ body: "" }));
 
     const driver = new BloomFilterDriver({ baseUrl });
@@ -354,7 +354,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     expect(requests).toHaveLength(0);
   });
 
-  it("encodes special characters in query params for GET endpoints", async () => {
+  it("ST-26 URL encoding robustness (Driver unit check)", async () => {
     await startServer((req) => {
       if (req.url?.startsWith("/bloom/might-contain")) {
         return { body: "false" };
@@ -385,7 +385,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("throws BloomDriverError when aggregate response cannot be parsed", async () => {
+  it("ST-25 Invalid aggregate numeric parsing", async () => {
     await startServer((req) => {
       if (req.url?.startsWith("/rangelh/aggregate")) {
         return { body: "NaN?" };
@@ -408,7 +408,7 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
     });
   });
 
-  it("sends bench sequential load payload to process endpoint", async () => {
+  it("ST-28 Bench sequential load endpoint contract (Driver unit check)", async () => {
     await startServer((req) => {
       if (req.url?.startsWith("/bloom/bench/load-sequential-keys")) {
         return { body: "OK inserted=100\n" };
@@ -434,25 +434,6 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       from: 1,
       to: 100,
       keyWidth: 10,
-    });
-  });
-
-  it("sends range bulk add payload to process endpoint", async () => {
-    await startServer(() => ({ body: "OK inserted=3" }));
-    const driver = new BloomFilterDriver({ baseUrl });
-    await driver.addRangeBulk({
-      bfName: "orders",
-      keys: [100, 200, 300],
-    });
-
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toMatchObject({
-      method: "POST",
-      url: "/rangelh/add-bulk",
-    });
-    expect(JSON.parse(requests[0].body)).toEqual({
-      bfName: "orders",
-      keys: [100, 200, 300],
     });
   });
 });

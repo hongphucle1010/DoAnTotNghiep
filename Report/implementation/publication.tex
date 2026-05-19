@@ -1,0 +1,26 @@
+\section{Publication}
+To facilitate seamless integration and deployment across different environments, the core components of the project have been packaged and published to public registries. This separation ensures that application developers can consume the acceleration library without needing to manually compile the underlying C++ processing engine or manage complex build toolchains.
+
+\subsection{Driver Library Publication on npm}
+The client SDK, \textbf{BloomFilterDriver}, is published as a standalone package on the public npm registry under the package name \texttt{bloom-filter-driver}.
+\begin{itemize}
+    \item \textbf{Registry}: npm (\url{https://www.npmjs.com/package/bloom-filter-driver}).
+    \item \textbf{Installation}: Developers can install the driver into any Node.js or TypeScript project using standard package managers:
+\begin{verbatim}
+npm install bloom-filter-driver
+\end{verbatim}
+    \item \textbf{Distribution}: The package includes pre-compiled JavaScript modules along with comprehensive TypeScript type definitions (\texttt{.d.ts}), ensuring full type safety and IDE auto-completion support out of the box.
+\end{itemize}
+
+\subsection{Process Image Deployment on Docker Hub}
+To encapsulate the C++17 runtime environment, dependencies, and CMake build configurations, the standalone processing server, \textbf{BloomFilterProcess}, is containerized and published as a pre-built Docker image on Docker Hub under the repository \texttt{hongphucle1010/bloom-filter-process}.
+\begin{itemize}
+    \item \textbf{Registry}: Docker Hub (\url{https://hub.docker.com/r/hongphucle1010/bloom-filter-process}).
+    \item \textbf{Pull and Execution}: System administrators and developers can easily deploy the processing server with minimal configuration:
+\begin{verbatim}
+docker pull hongphucle1010/bloom-filter-process:latest
+docker run -d -p 8080:8080 --name bloom-filter-process \
+    hongphucle1010/bloom-filter-process:latest
+\end{verbatim}
+    \item \textbf{Benefits}: Containerization guarantees environmental consistency across development, staging, and production deployments, isolating the high-performance C++ engine from the host operating system.
+\end{itemize}
