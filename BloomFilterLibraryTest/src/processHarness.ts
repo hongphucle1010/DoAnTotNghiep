@@ -1,12 +1,28 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import path from 'node:path'
+import net from 'node:net'
 
 const PROCESS_DIR = path.resolve(__dirname, '../../BloomFilterProcess')
 const PROCESS_BUILD_DIR = path.resolve(__dirname, '../.cache/bloom-process-build')
 const PROCESS_BINARY = path.join(PROCESS_BUILD_DIR, 'bloom-ipc')
-const PROCESS_BASE_URL = 'http://127.0.0.1:8080'
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+const getFreePort = (): Promise<number> => {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer()
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (address && typeof address === 'object') {
+        const port = address.port
+        server.close(() => resolve(port))
+      } else {
+        server.close(() => reject(new Error('Failed to get port')))
+      }
+    })
+    server.on('error', (err) => reject(err))
+  })
+}
 
 const runCommand = (command: string, args: string[], cwd: string): void => {
   const result = spawnSync(command, args, {
@@ -27,9 +43,9 @@ const runCommand = (command: string, args: string[], cwd: string): void => {
   }
 }
 
-const isServerReady = async (): Promise<boolean> => {
+const isServerReady = async (baseUrl: string): Promise<boolean> => {
   try {
-    const response = await fetch(`${PROCESS_BASE_URL}/bloom/might-contain`, {
+    const response = await fetch(`${baseUrl}/bloom/might-contain`, {
       method: 'GET'
     })
     return response.status === 400
@@ -47,9 +63,16 @@ export const startBloomIpc = async (): Promise<{
   baseUrl: string
   stop: () => Promise<void>
 }> => {
+  const port = await getFreePort()
+  const baseUrl = `http://127.0.0.1:${port}`
   const logs: string[] = []
   const processRef: ChildProcessWithoutNullStreams = spawn(PROCESS_BINARY, [], {
-    cwd: PROCESS_DIR
+    cwd: PROCESS_DIR,
+    env: {
+      ...process.env,
+      BLOOM_IPC_PORT: port.toString(),
+      BLOOM_IPC_HOST: '127.0.0.1'
+    }
   })
 
   processRef.stdout.on('data', (chunk: Buffer) => logs.push(chunk.toString('utf8')))
@@ -61,9 +84,9 @@ export const startBloomIpc = async (): Promise<{
       throw new Error(`bloom-ipc exited early with code ${processRef.exitCode}\n${logs.join('')}`)
     }
 
-    if (await isServerReady()) {
+    if (await isServerReady(baseUrl)) {
       return {
-        baseUrl: PROCESS_BASE_URL,
+        baseUrl,
         stop: async () => {
           if (processRef.exitCode !== null) {
             return

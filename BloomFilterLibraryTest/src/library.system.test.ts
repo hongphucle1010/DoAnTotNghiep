@@ -253,28 +253,36 @@ describe("Bloom library system tests (Driver + Process)", () => {
     const afterRestartData = `after-${Date.now()}`;
 
     // 1) Create and use namespace.
-    await driver.createBloom({ bfName, expectedValues: 5000 });
-    await driver.add({ bfName, data: beforeRestartData });
-    await expect(
-      driver.mightContain({ bfName, data: beforeRestartData }),
-    ).resolves.toBe(true);
+    await createRangeNamespace(bfName)
+    await driver.addRange({
+      bfName,
+      key: 12,
+      data: "st12"
+    })
+    await expect(driver.pointQuery({
+      bfName,
+      key: 12
+    })).resolves.toEqual(["st12"])
 
     // 2) Restart process.
     await restartProcess();
 
     // 3) Retry operation without re-create.
     await expect(
-      driver.mightContain({ bfName, data: afterRestartData }),
+      driver.pointQuery({ bfName, key: 12 }),
     ).rejects.toMatchObject({ name: "BloomDriverError", status: 404 });
-    
+
     // 4) Re-create and retry.
-    await driver.createBloom({ bfName, expectedValues: 5000 });
-    await expect(
-      driver.add({ bfName, data: afterRestartData }),
-    ).resolves.toBeUndefined();
-    await expect(
-      driver.mightContain({ bfName, data: afterRestartData }),
-    ).resolves.toBe(true);
+    await createRangeNamespace(bfName)
+    await driver.addRange({
+      bfName,
+      key: 12,
+      data: "st12"
+    })
+    await expect(driver.pointQuery({
+      bfName,
+      key: 12
+    })).resolves.toEqual(["st12"])
   });
 
   // ST-10 Quick succession operations
@@ -310,7 +318,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     await driver.createBloom({ bfName: bfB, expectedValues: 5000 });
     await createRangeNamespace(bfA);
     await createRangeNamespace(bfB);
-    
+
     // 2) Insert same key into each namespace.
     await driver.addRange({ bfName: bfA, key });
     await driver.addRange({ bfName: bfB, key });
@@ -346,7 +354,7 @@ describe("Bloom library system tests (Driver + Process)", () => {
     await expect(
       driver.createBloom({ bfName, expectedValues: 2000 }),
     ).resolves.toBeUndefined();
-    
+
     // 2) Create same namespace again.
     await expect(
       driver.createBloom({ bfName, expectedValues: 2000 }),
