@@ -436,4 +436,29 @@ describe("BloomFilterDriver integration (migrated to library test package)", () 
       keyWidth: 10,
     });
   });
+
+  it("ST-31 Bloom add bulk endpoint contract (Driver unit check)", async () => {
+    await startServer((req) => {
+      if (req.url?.startsWith("/bloom/add-bulk")) {
+        return { body: "OK\n" };
+      }
+      return { body: "" };
+    });
+
+    const driver = new BloomFilterDriver({ baseUrl });
+    await driver.addBulk({
+      bfName: "orders",
+      data: ["item1", "item2", "item3"],
+    });
+
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      method: "POST",
+      url: "/bloom/add-bulk",
+    });
+    expect(JSON.parse(requests[0].body)).toEqual({
+      bfName: "orders",
+      data: ["item1", "item2", "item3"],
+    });
+  });
 });

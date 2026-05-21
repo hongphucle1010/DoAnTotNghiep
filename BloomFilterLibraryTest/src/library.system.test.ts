@@ -462,7 +462,6 @@ describe("Bloom library system tests (Driver + Process)", () => {
   it("ST-09 Query outside key space", async () => {
     const bfName = createNamespace("outside-key-space");
 
-    await driver.createBloom({ bfName, expectedValues: 50 });
     await createRangeNamespace(bfName, 100);
     // 1) Insert bounded keys.
     await driver.addRange({ bfName, key: 100 });
@@ -478,17 +477,15 @@ describe("Bloom library system tests (Driver + Process)", () => {
     ).resolves.toEqual([]);
   });
 
-  // Tên test: handles remove of non-existing items without breaking existing data
-  // Mô tả: Kiểm tra việc xóa Range key không tồn tại sẽ không gây lỗi hoặc hỏng dữ liệu hiện tại
   it("handles remove of non-existing items without breaking existing data", async () => {
     const bfName = createNamespace("remove-non-existing");
-    const existingKey = 100; // Dùng số nguyên thay vì "k-existing"
+    const existingKey = 100;
 
     await driver.createBloom({ bfName, expectedValues: 100 });
     await createRangeNamespace(bfName, 100);
     await driver.addRange({ bfName, key: existingKey });
     await expect(
-      driver.removeRange({ bfName, key: 200 }), // Dùng 200 thay vì "k-missing"
+      driver.removeRange({ bfName, key: 200 }),
     ).resolves.toBeUndefined();
 
     const point = await driver.pointQuery({ bfName, key: existingKey });
